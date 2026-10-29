@@ -1,0 +1,86 @@
+name: RunDows | Windows installer -> public releases
+
+# Manual only: GitHub Actions quota is currently exhausted.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 0.9.28'
+        required: true
+        default: '0.9.28'
+      publish:
+        description: 'Publish to public update repository (false = private artifact only)'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rundows-windows-installer
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout private sources
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller pytest pytest-qt
+      - name: Test
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest tests -q
+      - name: Build Windows app
+        shell: pwsh
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --add-data 'assets;assets' main.py
+      - name: Compile setup
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ inputs.version }}
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup 6 not found' }
+          if ($env:APP_VERSION -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') { throw 'Invalid version' }
+          & $iscc "/DAppVersion=$env:APP_VERSION" 'installer\rundows.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup build failed' }
+      - name: Generate SHA256
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem 'output\*.exe' | Select-Object -First 1
+          if (-not $file) { throw 'Installer missing' }
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($file.Name)" | Set-Content -Encoding ascii 'output\SHA256SUMS.txt'
+      - name: Store private build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RunDows-${{ inputs.version }}-Setup-x64
+          path: |
+            output/*.exe
+            output/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Publish binaries only
+        if: ${{ inputs.publish }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          if (-not $env:GH_TOKEN) { throw 'PUBLIC_RELEASE_TOKEN secret is missing' }
+          $repo = 'mburakharput/uygulama-guncellemeleri'
+          $tag = "RunDows-v$env:RELEASE_VERSION"
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) { throw "Release already exists: $tag" }
+          gh release create $tag output/*.exe output/SHA256SUMS.txt --repo $repo --title "RunDows v$env:RELEASE_VERSION" --notes 'Windows x64 installer. Private sources; verify download using SHA256SUMS.txt.'
+          if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
