@@ -8,11 +8,6 @@ on:
         description: 'Version, e.g. 0.9.28'
         required: true
         default: '0.9.28'
-      publish:
-        description: 'Publish to public update repository (false = private artifact only)'
-        type: boolean
-        required: true
-        default: false
 
 permissions:
   contents: read
@@ -70,17 +65,3 @@ jobs:
             output/*.exe
             output/SHA256SUMS.txt
           if-no-files-found: error
-      - name: Publish binaries only
-        if: ${{ inputs.publish }}
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          if (-not $env:GH_TOKEN) { throw 'PUBLIC_RELEASE_TOKEN secret is missing' }
-          $repo = 'mburakharput/uygulama-guncellemeleri'
-          $tag = "RunDows-v$env:RELEASE_VERSION"
-          gh release view $tag --repo $repo *> $null
-          if ($LASTEXITCODE -eq 0) { throw "Release already exists: $tag" }
-          gh release create $tag output/*.exe output/SHA256SUMS.txt --repo $repo --title "RunDows v$env:RELEASE_VERSION" --notes 'Windows x64 installer. Private sources; verify download using SHA256SUMS.txt.'
-          if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
