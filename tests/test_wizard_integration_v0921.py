@@ -1,4 +1,6 @@
 from pathlib import Path
+import ast
+import json
 
 def test_wizard_module_wiring():
     source=(Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8')
@@ -14,4 +16,14 @@ def test_wizard_module_wiring():
 
 def test_version_updated():
     source=(Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8')
-    assert 'APP_VERSION = "0.9.27.4"' in source
+    root = Path(__file__).resolve().parents[1]
+    tree = ast.parse(source)
+    version = next(
+        node.value.value
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == 'APP_VERSION' for target in node.targets)
+        and isinstance(node.value, ast.Constant)
+    )
+    release_version = json.loads((root / 'release-config.json').read_text(encoding='utf-8'))['version']
+    assert version == release_version
