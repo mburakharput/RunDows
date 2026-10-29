@@ -447,6 +447,24 @@ def parse_winget_upgrades(output):
         parsed.append({'name':name,'id':pid,'current':current,'available':new,'source':source})
     return parsed
 
+class SelfUpdateWorker(QThread):
+    finished_check = Signal(object, str)
+    def __init__(self, current, parent=None):
+        super().__init__(parent)
+        self.current = current
+    def run(self):
+        try:
+            from self_update import find_update, download_verified
+            update = find_update(self.current)
+            if update is None:
+                self.finished_check.emit(None, "")
+                return
+            installer = download_verified(update)
+            self.finished_check.emit({"update": update, "installer": str(installer)}, "")
+        except Exception as exc:
+            self.finished_check.emit(None, str(exc))
+
+
 class UpgradeScanWorker(QThread):
     completed=Signal(list,str)
     def run(self):
@@ -2042,7 +2060,46 @@ class Main(QMainWindow):
         row.addWidget(button('İşlem geçmişini aç',lambda:self.switch(8)))
         row.addStretch();l.addLayout(row)
         self.grid(l,[self.tile('Dil','Türkçe'),self.tile('Güvenlik','Riskli işlemlerde kullanıcı onayı'),self.tile('Kayıt dizini',str(USER_DIR)),self.tile('Program güncellemeleri','Kullanıcı tarafından başlatılır')])
+        row=hbox(10)
+        row.addWidget(button('RunDows güncellemelerini denetle',self.check_self_update,True))
+        row.addStretch();l.addLayout(row)
+        l.addWidget(label('RunDows güncellemeleri yalnızca imza ve dosya bütünlüğü doğrulanırsa kurulabilir.',10,muted=True))
         l.addWidget(label('RunDows v'+APP_VERSION+'  •  Kur. Güncelle. Hazırla.',10,muted=True))
+    def check_self_update(self):
+        if getattr(self,'self_update_worker',None) is not None and self.self_update_worker.isRunning():
+            QMessageBox.information(self,'RunDows','Güncelleme kontrolü devam ediyor.')
+            return
+        self.self_update_worker=SelfUpdateWorker(APP_VERSION,self)
+        self.self_update_worker.finished_check.connect(self.on_self_update_result)
+        self.self_update_worker.start()
+        self.statusBar().showMessage('RunDows: imzalı güncelleme kontrol ediliyor...')
+    def on_self_update_result(self,result,error):
+        if error:
+            self.statusBar().showMessage('RunDows güncelleme kontrolü başarısız.',8000)
+            QMessageBox.warning(self,'Güncelleme doğrulanamadı','Kurulum engellendi. '+error)
+            return
+        if result is None:
+            self.statusBar().showMessage('RunDows güncel.',7000)
+            QMessageBox.information(self,'RunDows','Daha yeni bir RunDows sürümü bulunamadı.')
+            return
+        from update_verification import verify_installer
+        installer=Path(result['installer'])
+        version=result['update']['version']
+        choice=QMessageBox.question(self,'Doğrulanmış RunDows güncellemesi',
+            f'RunDows {version} indirildi ve Ed25519 imzası doğrulandı.\\n'
+            'Kurulum dosyasını açmak istiyor musun? (Kurulum Windows onayı isteyebilir.)',
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if choice!=QMessageBox.StandardButton.Yes:
+            return
+        try:
+            verify_installer(installer,installer.with_name(f'RunDows-{version}-manifest.json'),
+                installer.with_name(f'RunDows-{version}-manifest.json.sig'),
+                expected_tag=result['update']['tag'])
+            if sys.platform!='win32':
+                raise RuntimeError('Kurulum yalnızca Windows üzerinde açılabilir.')
+            os.startfile(str(installer))
+        except Exception as exc:
+            QMessageBox.warning(self,'Güncelleme engellendi','Kurulum doğrulanamadı: '+str(exc))
     def open_data_dir(self):
         USER_DIR.mkdir(parents=True,exist_ok=True)
         if sys.platform!='win32':
