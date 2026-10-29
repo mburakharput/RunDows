@@ -1,0 +1,2057 @@
+"""RunDows 0.9.28 — Windows installation and management center."""
+import json
+import csv
+import zipfile
+import re
+import urllib.request
+import urllib.parse
+from datetime import datetime
+from cleanup_utils import clear_owned_downloads
+from logo_service import index_lookup, read_index, fetch_icon, normalized
+import os
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from driver_sources import catalog_search_url, manufacturer_support, WINDOWS_UPDATE_URI
+from driver_backup import list_backup_infs, inspect_inf, match_connected_hardware, signature_status, install_matched_inf
+from sources import SEARCH_PROVIDERS, SOURCE_GROUPS, providers_in_group, discovery_url, is_external_unverified
+from services import installed_program_inventory, safe_backup, restore_backup, system_report, read_profile, write_profile, export_drivers, driver_inventory, device_inventory, device_type_label, list_installed_packages, save_event, load_events, select_safe_paths, list_profiles, inspect_backup, list_backups
+
+from PySide6.QtCore import Qt, QSize, QThread, Signal, QUrl, QSettings
+from PySide6.QtGui import QIcon, QFont, QColor, QPixmap, QDesktopServices, QPainter, QPen
+from PySide6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QGraphicsDropShadowEffect, QStackedWidget, QScrollArea, QGridLayout,
+    QLineEdit, QCheckBox, QComboBox as QtComboBox, QTableWidget, QTableWidgetItem,
+    QHeaderView, QMessageBox as QtMessageBox, QFileDialog, QProgressBar, QDialog, QTextEdit, QInputDialog, QWizard, QWizardPage, QRadioButton, QListView, QToolButton
+)
+
+APP_VERSION = "0.9.28"
+BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+ICON = BASE / "assets" / "rundows.svg"
+USER_DIR = Path(os.getenv("APPDATA") or Path.home()) / "RunDows"
+LOGOS = USER_DIR / "icons"
+ASSET_ICONS = BASE / "assets" / "programs"
+RESOLVED_LOGOS = {}  # (source, package ID) -> cached SVG path
+MENU = [
+    ("house", "Ana Sayfa"), ("package", "Program Kurucu"), ("refresh", "Güncelleme Merkezi"),
+    ("layers", "Kurulum Profilleri"), ("folder", "Dosya ve Ayarlar"),
+    ("cpu", "Sürücü Merkezi"), ("wrench", "Sistem Araçları"),
+    ("checklist", "Kurulum Asistanı"), ("history", "İşlem Geçmişi"), ("settings", "Ayarlar"),
+]
+# Catalog entries are exact winget IDs; app installation always requires confirmation.
+CATALOG = [
+    ("Google Chrome", "Google", "Google.Chrome", "İnternet"),
+    ("Mozilla Firefox", "Mozilla", "Mozilla.Firefox", "İnternet"),
+    ("Microsoft Edge", "Microsoft", "Microsoft.Edge", "İnternet"),
+    ("VLC Media Player", "VideoLAN", "VideoLAN.VLC", "Medya"),
+    ("7-Zip", "Igor Pavlov", "7zip.7zip", "Araçlar"),
+    ("WinRAR", "win.rar GmbH", "RARLab.WinRAR", "Araçlar"),
+    ("Visual Studio Code", "Microsoft", "Microsoft.VisualStudioCode", "Geliştirme"),
+    ("Git", "Git Project", "Git.Git", "Geliştirme"),
+    ("Notepad++", "Notepad++", "Notepad++.Notepad++", "Araçlar"),
+    ("GIMP", "GIMP", "GIMP.GIMP", "Medya"),
+    ("OBS Studio", "OBS Project", "OBSProject.OBSStudio", "Medya"),
+]
+
+# A curated set of icon identifiers from the Simple Icons open-source collection.
+# Assets are fetched only on explicit user request; vendor marks retain their owners.
+ICON_META = {
+    'Google.Chrome': ('googlechrome', '#4285F4'),
+    'Mozilla.Firefox': ('firefoxbrowser', '#FF7139'),
+    'Microsoft.Edge': ('microsoftedge', '#18A5DA'),
+    'VideoLAN.VLC': ('vlcmediaplayer', '#FF8800'),
+    '7zip.7zip': ('7zip', '#2C2C2C'),
+    'RARLab.WinRAR': ('winrar', '#D2323D'),
+    'Microsoft.VisualStudioCode': ('visualstudiocode', '#24A9E8'),
+    'Git.Git': ('git', '#F05032'),
+    'Notepad++.Notepad++': ('notepadplusplus', '#79B644'),
+    'GIMP.GIMP': ('gimp', '#8C8073'),
+    'OBSProject.OBSStudio': ('obsstudio', '#9C8CC0'),
+}
+
+def icon_for(pid, source="winget"):
+    resolved=RESOLVED_LOGOS.get((source, pid))
+    if resolved and Path(resolved).is_file(): return QIcon(str(resolved))
+    slug = ICON_META.get(pid, ('', ''))[0]
+    if not slug: return QIcon()
+    for folder in (LOGOS, ASSET_ICONS):
+        candidate=folder / (slug + '.svg')
+        if candidate.exists() and candidate.stat().st_size>40:
+            return QIcon(str(candidate))
+    return QIcon()
+
+def package_icon(pid, name, source="winget"):
+    """Never invent an official logo: use a verified known asset, otherwise a neutral monogram."""
+    existing = icon_for(pid, source)
+    if not existing.isNull():
+        return existing
+    pix = QPixmap(96, 96)
+    pix.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor('#39738a'))
+    painter.drawRoundedRect(3, 3, 90, 90, 22, 22)
+    painter.setPen(QPen(QColor('#ffffff')))
+    font = painter.font()
+    font.setBold(True)
+    font.setPixelSize(46)
+    painter.setFont(font)
+    letter = (name or pid or '?').strip()[:1].upper()
+    painter.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, letter)
+    painter.end()
+    return QIcon(pix)
+
+
+def installed_program_icon(item):
+    """Prefer the installed application's own registered icon on Windows.
+
+    DisplayIcon can contain quoted executable paths with an icon-index suffix.
+    Never execute or download from this field; only inspect an existing local file.
+    """
+    raw=str(item.get('display_icon') or '').strip()
+    if raw and sys.platform=='win32':
+        import re as _re
+        match=_re.match(r'^"([^"]+)"(?:\s*,\s*-?\d+)?$',raw)
+        if match: candidate=match.group(1)
+        else: candidate=_re.sub(r',\s*-?\d+\s*$', '',raw).strip()
+        candidate=os.path.expandvars(candidate)
+        path=Path(candidate)
+        if path.is_file() and path.suffix.casefold() in ('.exe','.ico','.dll'):
+            if path.suffix.casefold()=='.ico':
+                icon=QIcon(str(path))
+            else:
+                from PySide6.QtWidgets import QFileIconProvider
+                from PySide6.QtCore import QFileInfo
+                icon=QFileIconProvider().icon(QFileInfo(str(path)))
+            if not icon.isNull():
+                sizes=icon.availableSizes()
+                if sizes and max(min(s.width(),s.height()) for s in sizes)<24:
+                    return package_icon(str(item.get('id') or name),name,'installed')
+                return icon
+    return package_icon(str(item.get('id') or item.get('name') or ''),str(item.get('name') or ''),'installed')
+
+
+def parse_driver_package_output(output):
+    """Display exported driver packages. Accept Turkish and English PnPUtil labels."""
+    import re
+    aliases = {
+        'published': ('published name', 'yayımlanan ad', 'yayınlanan ad', 'yayimlanan ad'),
+        'original': ('original name', 'özgün ad', 'orijinal ad'),
+        'provider': ('provider name', 'sağlayıcı adı', 'sağlayıcı'),
+        'class': ('class name', 'sınıf adı', 'sınıf'),
+    }
+    records=[]; entry={}
+    for line in output.replace('\r','').split('\n'):
+        if ':' not in line:
+            if not line.strip() and entry.get('published'):
+                records.append(entry);entry={}
+            continue
+        key,value=line.split(':',1)
+        key=key.strip().casefold();value=value.strip()
+        field=next((field for field,variants in aliases.items() if key in variants),None)
+        if not field:continue
+        if field=='published' and entry.get('published'):
+            records.append(entry);entry={}
+        entry[field]=value
+    if entry.get('published'):records.append(entry)
+    return records
+
+def upgrade_stage(line):
+    """Conservative stage estimates, not a fabricated network-transfer percentage."""
+    lower = line.lower()
+    if 'successfully installed' in lower or 'başarıyla yüklendi' in lower:
+        return 'Tamamlandı', 100
+    if 'starting package install' in lower or 'installing' in lower or 'yükleniyor' in lower:
+        return 'Yükleniyor', 80
+    if 'successfully verified installer hash' in lower or 'verified installer' in lower:
+        return 'Doğrulandı', 68
+    if 'downloading ' in lower or 'indiriliyor' in lower:
+        return 'İndiriliyor', 30
+    if lower.startswith('found ') or 'paket bulundu' in lower:
+        return 'Paket bulundu', 12
+    if 'error' in lower or 'failed' in lower or 'başarısız' in lower:
+        return 'Hata', None
+    return None
+
+
+class IconFetcher(QThread):
+    progress=Signal(str)
+    done=Signal(int, int)
+    def run(self):
+        LOGOS.mkdir(parents=True,exist_ok=True)
+        success=0;failed=0
+        for slug,color in ICON_META.values():
+            dest=LOGOS/(slug+'.svg')
+            if dest.exists(): success+=1;continue
+            try:
+                url='https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/'+slug+'.svg'
+                req=urllib.request.Request(url,headers={'User-Agent':'RunDows/0.2'})
+                with urllib.request.urlopen(req,timeout=8) as resp: data=resp.read(100_000)
+                if not data.startswith(b'<svg') or b'</svg>' not in data: raise ValueError('Not valid SVG')
+                raw=data.decode('utf-8').replace('<svg ', f'<svg fill="{color}" ',1)
+                tmp=dest.with_suffix('.tmp');tmp.write_text(raw,encoding='utf-8');tmp.replace(dest)
+                success+=1;self.progress.emit(slug+' logo indirildi')
+            except (OSError,ValueError,UnicodeError) as e:
+                failed+=1;self.progress.emit(slug+': '+str(e)[:70])
+        self.done.emit(success,failed)
+
+class DynamicLogoWorker(QThread):
+    """Strict name-to-brand mapping and network fetch outside the GUI thread."""
+    completed = Signal(list)
+    def __init__(self, packages):
+        super().__init__()
+        self.packages = packages
+    def run(self):
+        results=[]
+        try:
+            index=read_index(LOGOS)
+            for source,pid,title in self.packages:
+                try:
+                    match=index_lookup(index,title,pid,ICON_META if source=='winget' else {})
+                    if match:
+                        path=fetch_icon(LOGOS,match[0],match[1])
+                        results.append((source,pid,str(path)))
+                except (OSError,ValueError,UnicodeError):
+                    continue
+        except (OSError,ValueError,UnicodeError):
+            pass  # No internet: neutral icons remain; retry after restart.
+        self.completed.emit(results)
+
+# Winget exposes a text table rather than a stable JSON search interface.
+# Parse only IDs in the bounded column and never guess from malformed rows.
+PACKAGE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+\-]{1,180}\Z")
+
+def parse_winget_search(output):
+    def table_rows(text, count):
+        lines=re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text).replace("\r", "\n").splitlines()
+        for i,line in enumerate(lines):
+            if not re.fullmatch(r"[\s-]{5,}",line) or line.count("-")<5 or i==0:continue
+            header=lines[i-1]
+            segments=list(re.finditer(r"\S.*?(?=\s{2,}\S|\s*$)",header))
+            starts=[x.start() for x in segments]
+            if len(starts)<count:continue
+            for row in lines[i+1:]:
+                if not row.strip():continue
+                if re.fullmatch(r"[\s-]{5,}",row) and row.count("-")>=5:break
+                parts=[row[starts[j]:starts[j+1]].strip() for j in range(len(starts)-1)]
+                parts.append(row[starts[-1]:].strip())
+                yield parts
+            return
+    rows=[];seen=set()
+    for cols in table_rows(output,3):
+        if len(cols)<3:continue
+        name,pid=cols[:2]
+        valid=re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+\-]{1,180}",pid)
+        if not name or not valid or pid.lower() in seen:continue
+        seen.add(pid.lower());rows.append((name,'winget',pid,'Arama sonucu'))
+    return rows[:200]
+
+def search_github_repositories(term, timeout=12, opener=None):
+    """Fetch public repository discovery metadata, never executable download URLs."""
+    if not 2 <= len(term.strip()) <= 120:
+        return []
+    url = 'https://api.github.com/search/repositories?' + urllib.parse.urlencode({
+        'q': term.strip() + ' in:name', 'per_page': 12, 'sort': 'best-match',
+    })
+    req = urllib.request.Request(url, headers={
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'RunDows/0.9.8 (public software discovery)',
+    })
+    opener = opener or urllib.request.urlopen
+    with opener(req, timeout=timeout) as response:
+        payload = json.loads(response.read(300_000).decode('utf-8'))
+    result = []
+    for item in payload.get('items', []):
+        name, target = item.get('full_name', ''), item.get('html_url', '')
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', name):
+            continue
+        if target != 'https://github.com/' + name:
+            continue
+        result.append({'name': name, 'url': target, 'description': str(item.get('description') or '')[:140], 'source': 'GitHub'})
+    return result
+
+
+
+def parse_choco_search(output):
+    """Chocolatey --limit-output emits package|version. Discovery only."""
+    found = []
+    for line in output.splitlines():
+        cells = line.strip().split('|')
+        if len(cells) != 2: continue
+        package, version = cells
+        if PACKAGE_ID_RE.fullmatch(package) and version and len(version)<80:
+            found.append({'name':package,'id':package,'version':version,'source':'Chocolatey',
+                          'url':'https://community.chocolatey.org/packages/'+urllib.parse.quote(package,safe='')})
+    return found[:60]
+
+
+def parse_scoop_search(output):
+    """Scoop search is presentation-oriented; extract only strongly bounded entries."""
+    results=[]
+    for line in output.splitlines():
+        stripped=re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]','',line).strip()
+        match=re.match(r'^([A-Za-z0-9][A-Za-z0-9._-]{1,100})\s+\(([^()]{1,60})\)\s*$',stripped)
+        if match:
+            name,bucket=match.groups()
+            results.append({'name':name,'id':name,'version':'—','source':'Scoop',
+                            'url':discovery_url('Scoop paketleri',name)})
+    return results[:60]
+
+
+def extra_package_search(term, runner=None, which=None):
+    """Optional local CLIs only; no unsupported HTML scraping or silent installs."""
+    runner=runner or subprocess.run
+    which=which or shutil.which
+    rows=[];notes=[]
+    for executable,cmd,parser in (
+        ('choco',['choco','search',term,'--limit-output'],parse_choco_search),
+        ('scoop',['scoop','search',term],parse_scoop_search),
+    ):
+        if not which(executable):
+            notes.append(executable+' kurulu değil')
+            continue
+        try:
+            result=runner(cmd,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=35,
+                          creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            if result.returncode==0: rows.extend(parser(result.stdout))
+            else: notes.append(executable+' araması başarısız')
+        except (OSError,subprocess.TimeoutExpired) as exc:
+            notes.append(executable+': '+str(exc)[:80])
+    return rows,'; '.join(notes)
+
+def normalize_software_name(name):
+    """Conservative matching for comparison only, never for installation."""
+    name = re.sub(r'[^a-z0-9]+', ' ', name.casefold()).strip()
+    return re.sub(r'\s+', ' ', name)
+
+
+def source_classification(source):
+    """Source metadata is not a security guarantee."""
+    if source == 'winget': return 'Paket yöneticisi · kurulum onaylı'
+    if source == 'Microsoft Store': return 'Microsoft Store · mağaza kaynağı'
+    if source in ('Chocolatey', 'Scoop'): return 'Topluluk paket yöneticisi · dış bağlantı'
+    if source == 'GitHub': return 'GitHub projesi · yayıncı doğrulanmadı'
+    return 'Dış kaynak · doğrulanmadı'
+
+
+def comparison_groups(items):
+    """Case-insensitive exact display-name grouping, never merge installer IDs."""
+    grouped = {}
+    for item in items:
+        name = normalize_software_name(item.get('name', ''))
+        if not name: continue
+        grouped.setdefault(name, []).append(item)
+    return grouped
+
+class WingetSearchWorker(QThread):
+    completed=Signal(str,list,str,list,str,list,str)
+    def __init__(self,term):
+        super().__init__();self.term=term
+    def run(self):
+        winget_items=[]; winget_error=''; github_items=[]; github_error=''; extra_items=[]; extra_error=''
+        if sys.platform == 'win32':
+            try:
+                result=subprocess.run(['winget','search','--query',self.term,'--source','winget','--accept-source-agreements','--disable-interactivity'],capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=60,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                winget_items=parse_winget_search(result.stdout)
+                if not winget_items:
+                    winget_error = result.stderr.strip() or result.stdout.strip()[:250] or 'Sonuç bulunamadı'
+            except (OSError,subprocess.TimeoutExpired) as exc:
+                winget_error = str(exc)
+            # Microsoft Store is queried only on Windows; it is a distinct winget source.
+            try:
+                store=subprocess.run(['winget','search','--query',self.term,'--source','msstore',
+                                      '--accept-source-agreements','--disable-interactivity'],
+                                     capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=35,
+                                     creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                if store.returncode == 0:
+                    for name,_,pid,_ in parse_winget_search(store.stdout):
+                        extra_items.append({'name':name,'id':pid,'source':'Microsoft Store','version':'—',
+                                            'url':discovery_url('Microsoft Store',name)})
+                else:
+                    extra_error = 'Microsoft Store araması başarısız'
+            except (OSError,subprocess.TimeoutExpired):
+                extra_error = 'Microsoft Store kaynağına erişilemedi'
+            local_rows,local_error=extra_package_search(self.term)
+            extra_items.extend(local_rows)
+            extra_error='; '.join(x for x in (extra_error,local_error) if x)
+        else:
+            winget_error = 'Winget yalnızca Windows üzerinde taranır.'
+        try:
+            github_items=search_github_repositories(self.term)
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError) as exc:
+            github_error=str(exc)
+        self.completed.emit(self.term,winget_items,winget_error,github_items,github_error,extra_items,extra_error)
+
+class InstallWorker(QThread):
+    output=Signal(str)
+    progress=Signal(int,int,str)
+    completed=Signal(int,int)
+    def __init__(self, ids):
+        super().__init__();self.ids=list(ids);self.abort=False;self.process=None
+    def cancel(self):
+        self.abort=True
+        if self.process and self.process.poll() is None:
+            self.process.terminate()
+    def run(self):
+        ok=0;failed=0
+        for number,pid in enumerate(self.ids,1):
+            if self.abort:break
+            self.progress.emit(number,len(self.ids),pid)
+            cmd=['winget','install','--id',pid,'--exact','--source','winget','--accept-source-agreements','--accept-package-agreements','--disable-interactivity']
+            self.output.emit('> '+' '.join(cmd)+'\n')
+            try:
+                flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
+                self.process=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,text=True,errors='replace',creationflags=flags)
+                for line in self.process.stdout:
+                    self.output.emit(line.rstrip())
+                    if self.abort:break
+                ret=self.process.wait()
+                if ret==0 and not self.abort:ok+=1
+                else:failed+=1;self.output.emit('İşlem başarısız: '+pid+' (kod '+str(ret)+')')
+            except OSError as exc:
+                failed+=1;self.output.emit('Başlatılamadı: '+str(exc))
+            finally:self.process=None
+        self.completed.emit(ok,failed)
+
+
+
+def parse_winget_upgrades(output):
+    def table_rows(text, count):
+        lines=re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text).replace("\r", "\n").splitlines()
+        for i,line in enumerate(lines):
+            if not re.fullmatch(r"[\s-]{5,}",line) or line.count("-")<5 or i==0:continue
+            header=lines[i-1]
+            segments=list(re.finditer(r"\S.*?(?=\s{2,}\S|\s*$)",header))
+            starts=[x.start() for x in segments]
+            if len(starts)<count:continue
+            for row in lines[i+1:]:
+                if not row.strip():continue
+                if re.fullmatch(r"[\s-]{5,}",row) and row.count("-")>=5:break
+                parts=[row[starts[j]:starts[j+1]].strip() for j in range(len(starts)-1)]
+                parts.append(row[starts[-1]:].strip())
+                yield parts
+            return
+    parsed=[];seen=set()
+    for cols in table_rows(output,4):
+        if len(cols)<4:continue
+        name,pid,current,new=cols[:4]
+        source=cols[4] if len(cols)>4 else 'winget'
+        if not (name and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+\-]{1,180}",pid) and current and new):continue
+        if current==new or pid.lower() in seen:continue
+        if any(x in new.lower() for x in ('unknown','bilinmiyor','<','>')):continue
+        seen.add(pid.lower())
+        parsed.append({'name':name,'id':pid,'current':current,'available':new,'source':source})
+    return parsed
+
+class UpgradeScanWorker(QThread):
+    completed=Signal(list,str)
+    def run(self):
+        try:
+            result=subprocess.run(['winget','upgrade','--source','winget','--accept-source-agreements','--disable-interactivity'],capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=75,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            entries=parse_winget_upgrades(result.stdout)
+            # Exit codes vary on no-updates; don't label unparseable output as success.
+            raw=result.stdout.lower()
+            no_updates=any(x in raw for x in ('no installed package','no applicable update','no available upgrade','güncelleştirme yok','güncelleme yok','güncelleştirme bulunamadı'))
+            has_table=bool(re.search(r'^\s*-{5,}\s*$',result.stdout,re.M))
+            if not entries and not no_updates and (result.returncode or has_table):
+                self.completed.emit([], 'Winget tablosu okunamadı veya komut başarısız. Çıktı: '+(result.stderr.strip() or result.stdout.strip() or str(result.returncode))[:500])
+            else:self.completed.emit(entries,'')
+        except (OSError,subprocess.TimeoutExpired) as e:self.completed.emit([],str(e))
+
+
+class UpgradeWorker(QThread):
+    progress=Signal(int,int,str)
+    output=Signal(str)
+    completed=Signal(int,int,bool)
+    def __init__(self,ids):
+        super().__init__();self.ids=list(ids);self.abort=False;self.process=None
+    def cancel(self):
+        self.abort=True
+        if self.process and self.process.poll() is None:self.process.terminate()
+    def run(self):
+        ok=failed=0
+        for n,pid in enumerate(self.ids,1):
+            if self.abort:break
+            self.progress.emit(n,len(self.ids),pid)
+            cmd=['winget','upgrade','--id',pid,'--exact','--source','winget','--accept-source-agreements','--accept-package-agreements','--disable-interactivity']
+            self.output.emit('> '+' '.join(cmd))
+            try:
+                self.process=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,text=True,errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                for line in self.process.stdout:
+                    self.output.emit(line.rstrip())
+                    if self.abort:break
+                ret=self.process.wait()
+                if ret==0 and not self.abort:ok+=1
+                else:failed+=1;self.output.emit(f'Başarısız: {pid} (kod {ret})')
+            except OSError as exc:failed+=1;self.output.emit(str(exc))
+            finally:self.process=None
+        self.completed.emit(ok,failed,self.abort)
+
+class FullInventoryWorker(QThread):
+    completed = Signal(list, str)
+    def run(self):
+        try: self.completed.emit(installed_program_inventory(), '')
+        except Exception as exc: self.completed.emit([], str(exc))
+
+
+class InventoryWorker(QThread):
+    completed = Signal(list, str)
+    def run(self):
+        try:
+            self.completed.emit(list_installed_packages(), '')
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            self.completed.emit([], str(exc))
+
+
+class TaskWorker(QThread):
+    """Run blocking backup and PnPUtil operations off the GUI thread."""
+    succeeded = Signal(object)
+    failed = Signal(str)
+    def __init__(self, operation, *args):
+        super().__init__()
+        self.operation = operation
+        self.args = args
+    def run(self):
+        try:
+            self.succeeded.emit(self.operation(*self.args))
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+DARK = """
+QWidget {background:#13283B;color:#e7f2fc;font-family:'Segoe UI';font-size:12px}
+QLabel {background:transparent;border:none}
+QFrame#sidebar QLabel {background:transparent}
+QFrame#panel QLabel,QFrame#hero QLabel {background:transparent}
+QFrame#sidebar {background:#102338;border-right:1px solid #2A5169}
+QFrame#panel {background:#1B3951;border:1px solid #39647C;border-radius:13px}
+QFrame#hero {background:#234661;border:1px solid #407F9A;border-radius:15px}
+QFrame#panel:hover {border-color:#38a6cf}
+QPushButton {background:#254C67;color:#d9f5ff;border:1px solid #256084;border-radius:9px;padding:10px 13px;text-align:left}
+QPushButton:hover {background:#306887;border-color:#15bdf1}
+QPushButton:pressed {background:#178DB4}
+QPushButton:disabled {background:#29465B;color:#7195aa;border-color:#21435c}
+QPushButton:focus {border:2px solid #44dafa}
+QPushButton#inventoryTab[active="true"] {background:#225A78;color:#5be6ff;border:1px solid #15d3fb;font-weight:700}
+QPushButton#quick {background:#244C67;border:1px solid #376D8A;border-radius:12px;padding:16px;text-align:left;font-size:13px;font-weight:650;min-height:70px}
+QPushButton#quick:hover {background:#306785;border-color:#32d4ff}
+QPushButton#primary {background:#02aee6;color:#031629;border:none;font-weight:700;text-align:center}
+QPushButton#primary:hover {background:#42d8ff}
+QPushButton#nav {background:transparent;border:none;border-radius:11px;padding:9px 13px;text-align:left;font-size:13px;font-weight:600}
+QPushButton#nav:hover {background:#2A4F67;border:1px solid #225d7e}
+QPushButton#nav[active="true"] {background:#225A78;color:#5be6ff;border-left:3px solid #15d3fb;font-weight:700}
+QComboBox QAbstractItemView {background:#1B3951;color:#e7f2fc;border:1px solid #39647C;border-radius:11px;padding:7px;outline:0px;selection-background-color:#306887;selection-color:#ffffff}
+QComboBox::drop-down {border:0px;width:27px}
+QMessageBox {background:#1B3951}
+QLineEdit,QComboBox {background:#25475F;color:#f2fbff;border:1px solid #41718A;border-radius:8px;padding:10px}
+QTableWidget {background:#19364D;alternate-background-color:#24465E;border:1px solid #375D74;border-radius:10px;gridline-color:#3A6178}
+QHeaderView::section {background:#2A4C64;color:#a4d9f1;border:none;padding:10px}
+QScrollArea {border:none}
+QLabel#muted {color:#8bb4cb}
+QProgressBar {background:#294C63;border:0;border-radius:6px;height:11px}
+QProgressBar::chunk {background:#04b8dd;border-radius:6px}
+"""
+LIGHT = """
+QWidget {background:#edf5f9;color:#16334d;font-family:'Segoe UI';font-size:12px}
+QLabel {background:transparent;border:none}
+QFrame#sidebar QLabel {background:transparent}
+QFrame#panel QLabel,QFrame#hero QLabel {background:transparent}
+QFrame#sidebar {background:#ffffff;border-right:1px solid #c7d9e4}
+QFrame#panel {background:#ffffff;border:1px solid #d1e0ea;border-radius:13px}
+QFrame#hero {background:#e6f7ff;border:1px solid #b5dfee;border-radius:15px}
+QFrame#panel:hover {border-color:#49aed0}
+QPushButton {background:#f4fafc;color:#153d55;border:1px solid #c6dce9;border-radius:9px;padding:10px 13px;text-align:left}
+QPushButton:hover {background:#daf2fc;border-color:#39bde5}
+QPushButton:pressed {background:#a0d9ec}
+QPushButton:disabled {background:#edf0f3;color:#8c9fac;border-color:#d9e2e6}
+QPushButton:focus {border:2px solid #0798bf}
+QPushButton#inventoryTab[active="true"] {background:#dbf4fc;color:#027fb3;border:1px solid #08add9;font-weight:700}
+QPushButton#quick {background:#f2faff;border:1px solid #c5dceb;border-radius:12px;padding:16px;text-align:left;font-size:13px;font-weight:650;min-height:70px}
+QPushButton#quick:hover {background:#dff3ff;border-color:#36aad3}
+QPushButton#primary {background:#069cd4;color:white;border:none;font-weight:700;text-align:center}
+QPushButton#nav {background:transparent;border:0;border-radius:11px;padding:9px 13px;text-align:left;font-size:13px;font-weight:600}
+QPushButton#nav:hover {background:#e8f6ff;border:1px solid #b2e4f6}
+QPushButton#nav[active="true"] {background:#dbf4fc;color:#027fb3;border-left:3px solid #08add9;font-weight:700}
+QComboBox QAbstractItemView {background:#ffffff;color:#16334d;border:1px solid #c5dae6;border-radius:11px;padding:7px;outline:0px;selection-background-color:#daf2fc;selection-color:#16334d}
+QComboBox::drop-down {border:0px;width:27px}
+QMessageBox {background:#ffffff}
+QLineEdit,QComboBox {background:white;color:#183b52;border:1px solid #c5dae6;border-radius:8px;padding:10px}
+QTableWidget {background:white;alternate-background-color:#f3f8fc;border:1px solid #c5dae6;border-radius:10px;gridline-color:#dbe7ee}
+QHeaderView::section {background:#e8f3f9;color:#23516e;border:none;padding:10px}
+QScrollArea {border:none}
+QLabel#muted {color:#52768d}
+QProgressBar {background:#dbeaf2;border:0;border-radius:6px;height:11px}
+QProgressBar::chunk {background:#029fcb;border-radius:6px}
+"""
+
+
+CARD_ICONS = {
+    'Yüklü programlar': ('package', '#18baff'),
+    'Güncelleme bekleyen': ('refresh', '#ffb12a'),
+    'Sistem durumu': ('cpu', '#18d6ac'),
+    'Son yedek': ('folder', '#a889ff'),
+    'Program kur': ('package', '#1bbdff'),
+    'Güncellemeleri kontrol et': ('refresh', '#21dfb6'),
+    'Kurulum profili oluştur': ('layers', '#b995ff'),
+    'Dosyaları yedekle': ('folder', '#ffcc4c'),
+    'Sürücüleri kontrol et': ('cpu', '#24d0f4'),
+    'Kurulum asistanı': ('checklist', '#64a8ff'),
+}
+
+def card_icon(name):
+    symbol, color = CARD_ICONS.get(name, ('house', '#45cfff'))
+    source = BASE / 'assets' / 'nav' / (symbol + '-idle.svg')
+    if not source.is_file(): return QIcon()
+    # Generate colored vector assets once; keep SVG lines crisp on HiDPI displays.
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(source.read_text(encoding='utf-8'))
+        for elem in root.iter():
+            for key in ('stroke','fill'):
+                old = elem.attrib.get(key,'')
+                if old and old.lower() not in ('none','transparent') and not old.startswith('url('):
+                    elem.set(key,color)
+        data = ET.tostring(root, encoding='utf-8')
+        from PySide6.QtSvg import QSvgRenderer
+        from PySide6.QtGui import QPainter
+        pix = QPixmap(64,64);pix.fill(Qt.GlobalColor.transparent)
+        painter=QPainter(pix); QSvgRenderer(data).render(painter);painter.end()
+        return QIcon(pix)
+    except (OSError, ValueError, ET.ParseError): return QIcon(str(source))
+
+def label(text, size=12, bold=False, muted=False):
+    w=QLabel(str(text)); w.setWordWrap(True)
+    f=w.font(); f.setPointSize(size); f.setBold(bold); w.setFont(f)
+    if muted: w.setObjectName('muted')
+    return w
+
+def button(text, callback, primary=False):
+    w=QPushButton(text); w.clicked.connect(callback)
+    if primary: w.setObjectName('primary')
+    return w
+
+def panel(layout=None, hero=False):
+    f=QFrame(); f.setObjectName('hero' if hero else 'panel')
+    if layout is not None: f.setLayout(layout)
+    return f
+
+def vbox(space=10):
+    l=QVBoxLayout();l.setContentsMargins(17,17,17,17);l.setSpacing(space);return l
+
+def hbox(space=10):
+    l=QHBoxLayout();l.setContentsMargins(0,0,0,0);l.setSpacing(space);return l
+
+class QComboBox(QtComboBox):
+    """Consistent dropdown padding and row height for every in-app selector."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        view = QListView(self)
+        view.setUniformItemSizes(True)
+        view.setSpacing(3)
+        self.setView(view)
+        self.setMinimumHeight(38)
+
+
+class QMessageBox(QtMessageBox):
+    """Centralized Turkish, styled confirmation/information dialogs."""
+    _LABELS = {
+        QtMessageBox.StandardButton.Yes: 'Evet',
+        QtMessageBox.StandardButton.No: 'Hayır',
+        QtMessageBox.StandardButton.Ok: 'Tamam',
+        QtMessageBox.StandardButton.Cancel: 'İptal',
+        QtMessageBox.StandardButton.Close: 'Kapat',
+        QtMessageBox.StandardButton.Retry: 'Yeniden dene',
+        QtMessageBox.StandardButton.Abort: 'Durdur',
+        QtMessageBox.StandardButton.Ignore: 'Yoksay',
+        QtMessageBox.StandardButton.Save: 'Kaydet',
+        QtMessageBox.StandardButton.Discard: 'Vazgeç',
+    }
+
+    @classmethod
+    def _show(cls, icon, parent, title, message, buttons=None, default=None):
+        dialog = cls(parent)
+        dialog.setIcon(icon)
+        dialog.setWindowTitle(title)
+        dialog.setText(str(message))
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setStandardButtons(buttons if buttons is not None else cls.StandardButton.Ok)
+        if default is not None:
+            dialog.setDefaultButton(default)
+        dialog.setMinimumWidth(395)
+        # The application stylesheet provides the palette and rounded buttons.
+        for flag, translated in cls._LABELS.items():
+            target = dialog.button(flag)
+            if target:
+                target.setText(translated)
+                target.setMinimumWidth(86)
+        return cls.StandardButton(dialog.exec())
+
+    @classmethod
+    def information(cls, parent, title, message, buttons=None, default=None):
+        return cls._show(cls.Icon.Information, parent, title, message, buttons, default)
+
+    @classmethod
+    def warning(cls, parent, title, message, buttons=None, default=None):
+        return cls._show(cls.Icon.Warning, parent, title, message, buttons, default)
+
+    @classmethod
+    def question(cls, parent, title, message, buttons=None, default=None):
+        if buttons is None:
+            buttons = cls.StandardButton.Yes | cls.StandardButton.No
+        if default is None:
+            default = cls.StandardButton.No
+        return cls._show(cls.Icon.Question, parent, title, message, buttons, default)
+
+
+class Main(QMainWindow):
+    def __init__(self):
+        super().__init__(); self.setWindowTitle('RunDows — Kur. Güncelle. Hazırla.')
+        if ICON.exists(): self.setWindowIcon(QIcon(str(ICON)))
+        self.resize(1420,870); self.setMinimumSize(1030,660)
+        self.prefs=QSettings('RunDows','RunDows');self.theme=self.prefs.value('theme','dark');self.theme=self.theme if self.theme in ('dark','light') else 'dark';self.nav=[];self.pages=[];self.selected=set();self.extra_packages=set();self.current=0;self.icon_worker=None;self.installer_worker=None;self.scan_worker=None;self.upgrade_worker=None;self.available_upgrades=[];self.upgrades_scanned_once=False;self.selected_upgrades=set();self.installed_catalog_ids=set();self.catalog_scan_worker=None;self.catalog_scan_busy=False;self.installed_inventory=[];self.installed_source_filter='all';self.installer_mode='Gerekli Programlar';self.remote_items=[];self.github_items=[];self.extra_source_items=[];self.remote_search_worker=None;self.remote_query="";self.source_filter=None;self.dynamic_logo_worker=None;self.logo_pending={};self.logo_attempted=set()
+        try:
+            cache=LOGOS/'resolved-logo-map.json'
+            if cache.is_file():
+                saved=json.loads(cache.read_text(encoding='utf-8'))
+                RESOLVED_LOGOS.update({tuple(key.split('\0',1)):path for key,path in saved.items()
+                                       if '\0' in key and Path(path).is_file()})
+        except (OSError,ValueError,TypeError):
+            pass
+        self._ui();self.apply_theme();self.switch(0)
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(1000, self.auto_fetch_icons)
+        QTimer.singleShot(1500, lambda: self.queue_logos([("winget",pid,name) for name,_,pid,_ in CATALOG]))
+
+    def queue_logos(self, entries):
+        """Merge search/update results and fetch asynchronously in bounded batches."""
+        for source,pid,title in entries:
+            key=(source,pid)
+            if key not in self.logo_attempted and key not in RESOLVED_LOGOS and pid:
+                self.logo_pending[key]=title
+        if self.logo_pending and not (self.dynamic_logo_worker and self.dynamic_logo_worker.isRunning()):
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(50,self.start_dynamic_logos)
+
+    def start_dynamic_logos(self):
+        if self.dynamic_logo_worker and self.dynamic_logo_worker.isRunning(): return
+        batch=[]
+        for key,title in list(self.logo_pending.items())[:75]:
+            self.logo_pending.pop(key,None)
+            self.logo_attempted.add(key)
+            batch.append((key[0],key[1],title))
+        if not batch:return
+        self.dynamic_logo_worker=DynamicLogoWorker(batch)
+        self.dynamic_logo_worker.completed.connect(self.dynamic_logos_finished)
+        self.dynamic_logo_worker.start()
+
+    def dynamic_logos_finished(self,results):
+        for source,pid,path in results: RESOLVED_LOGOS[(source,pid)]=path
+        try:
+            import json as _json
+            cache=LOGOS/'resolved-logo-map.json'
+            saved={f'{source}\0{pid}': str(path) for (source,pid),path in RESOLVED_LOGOS.items() if path}
+            cache.parent.mkdir(parents=True,exist_ok=True)
+            cache.write_text(_json.dumps(saved,ensure_ascii=False),encoding='utf-8')
+        except OSError:
+            pass
+        self.refresh_catalog()
+        self.render_upgrades()
+        if self.logo_pending:
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(50,self.start_dynamic_logos)
+
+    def auto_fetch_icons(self):
+        """Fetch only known icon mappings asynchronously; no manual step required."""
+        if not self.icon_worker or not self.icon_worker.isRunning():
+            self.icon_worker = IconFetcher()
+            self.icon_worker.done.connect(self.auto_icons_finished)
+            self.icon_worker.start()
+
+    def auto_icons_finished(self, ok, failed):
+        self.refresh_catalog()
+        if hasattr(self, 'upgrades_table'):
+            self.render_upgrades()
+
+    def _ui(self):
+        root=QWidget();self.setCentralWidget(root);outer=QHBoxLayout(root)
+        outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
+        sidebar=QFrame(); sidebar.setObjectName('sidebar');sidebar.setFixedWidth(258)
+        sl=QVBoxLayout(sidebar);sl.setContentsMargins(15,20,15,16);sl.setSpacing(7)
+        brand=QHBoxLayout();logo=QLabel();logo.setPixmap(QIcon(str(ICON)).pixmap(37,37));brand.addWidget(logo)
+        txt=QVBoxLayout();txt.setSpacing(0);txt.addWidget(label('RunDows',18,True));txt.addWidget(label('Kur. Güncelle. Hazırla.',9,muted=True));brand.addLayout(txt);sl.addLayout(brand)
+        sl.addSpacing(24)
+        for i,(symbol,name) in enumerate(MENU):
+            b=button('   '+name,lambda _=False,n=i:self.switch(n));b.setObjectName('nav');b.setMinimumHeight(45);b.setIcon(QIcon(str(BASE / 'assets' / 'nav' / (symbol+'-idle.svg'))));b.setIconSize(QSize(26,26));b.setToolTip(name);sl.addWidget(b);self.nav.append(b)
+        sl.addStretch(1)
+        sl.addWidget(label('RunDows v'+APP_VERSION+'  •  Winget entegrasyonu',9,muted=True));outer.addWidget(sidebar)
+        frame=QWidget();right=QVBoxLayout(frame);right.setContentsMargins(22,10,22,17);right.setSpacing(8)
+        header=QHBoxLayout();header.setContentsMargins(0,0,0,0);header.addStretch()
+        header.addWidget(button('◐  Tema değiştir',self.toggle_theme));right.addLayout(header)
+        self.stack=QStackedWidget();right.addWidget(self.stack,1);outer.addWidget(frame,1)
+        for i,(_,name) in enumerate(MENU):
+            scroll=QScrollArea();scroll.setWidgetResizable(True)
+            page=QWidget();body=QVBoxLayout(page);body.setContentsMargins(3,5,5,15);body.setSpacing(15)
+            self.build_page(i,body);body.addStretch(1);scroll.setWidget(page);self.stack.addWidget(scroll)
+
+    def switch(self,index):
+        self.current=index;self.stack.setCurrentIndex(index)
+        self._refresh_nav_icons()
+        if index == 0: self.refresh_dashboard()
+        if index == 8: self.refresh_history()
+        for i,b in enumerate(self.nav):
+            b.setProperty('active',str(i==index).lower());b.style().unpolish(b);b.style().polish(b)
+
+    def apply_theme(self):
+        self.setStyleSheet(DARK if self.theme=='dark' else LIGHT)
+        self._refresh_nav_icons()
+        for i,b in enumerate(self.nav):b.setProperty('active',str(i==self.current).lower());b.style().unpolish(b);b.style().polish(b)
+
+    def _refresh_nav_icons(self):
+        for i,(symbol,_) in enumerate(MENU):
+            state = 'active' if i==self.current else ('light' if self.theme=='light' else 'idle')
+            self.nav[i].setIcon(QIcon(str(BASE / 'assets' / 'nav' / (symbol+'-'+state+'.svg'))))
+
+    def toggle_theme(self):
+        self.theme='light' if self.theme=='dark' else 'dark'
+        self.prefs.setValue('theme',self.theme)
+        self.apply_theme()
+
+    def info(self,name):
+        QMessageBox.information(self,'RunDows — Planlandı',f'{name}\n\nBu işlem için arayüz hazır. Gerçek sistem değişikliği sonraki sürümde, önizleme ve kullanıcı onayıyla eklenecek.')
+
+    def title(self,layout,name,desc):
+        layout.addWidget(label(name,23,True));layout.addWidget(label(desc,11,muted=True))
+
+    def tile(self,name,desc,action=None,number=None,primary=False):
+        lay=vbox(8);head=hbox(9);ico=QLabel();ico.setPixmap(card_icon(name).pixmap(38,38));ico.setFixedSize(44,44);head.addWidget(ico);head.addWidget(label(name,12,True),1);lay.addLayout(head)
+        if number is not None:lay.addWidget(label(number,25,True))
+        lay.addWidget(label(desc,10,muted=True))
+        if action:lay.addWidget(button('Aç  →',lambda: self.switch(action[0]) if isinstance(action,tuple) else action() if callable(action) else self.info(name),primary))
+        return panel(lay)
+
+    def grid(self,layout,items,columns=2):
+        grid=QGridLayout();grid.setSpacing(12)
+        for i,w in enumerate(items):grid.addWidget(w,i//columns,i%columns)
+        layout.addLayout(grid)
+
+    def build_page(self,i,l):
+        if i==0:
+            self.title(l,'Ana Sayfa',"Windows'un hazır, sen de hazırsın.")
+            hero=vbox();hero.addWidget(label('RunDows Kontrol Merkezi',21,True))
+            hero.addWidget(label('Kur. Güncelle. Hazırla.  •  Tüm Windows araçların tek ekranda.',12))
+            tools=hbox();tools.addWidget(button('↻  Sistem özetini yenile',self.refresh_dashboard));tools.addWidget(button('İşlem geçmişi  →',lambda:self.switch(8)));tools.addStretch();hero.addLayout(tools)
+            l.addWidget(panel(hero,True))
+            metrics=QGridLayout();metrics.setSpacing(12)
+            self.dashboard_metrics={}
+            for j,(key,title_text,icon_name) in enumerate([
+                ('system','İşletim sistemi','Sistem durumu'),
+                ('disk','Disk kullanımı','Son yedek'),
+                ('winget','Winget erişimi','Güncelleme bekleyen'),
+                ('backup','Son yedek','Dosyaları yedekle'),
+            ]):
+                inner=vbox(8);line=hbox(9);ico=QLabel();ico.setPixmap(card_icon(icon_name).pixmap(38,38));ico.setFixedSize(44,44);line.addWidget(ico);line.addWidget(label(title_text,12,True),1);inner.addLayout(line)
+                value=label('Kontrol ediliyor…',12,True);value.setObjectName('dashboardValue');inner.addWidget(value)
+                self.dashboard_metrics[key]=value
+                metrics.addWidget(panel(inner),j//4,j%4)
+            l.addLayout(metrics)
+            l.addWidget(label('Hızlı İşlemler',17,True))
+            self.grid(l,[self.tile('Program kur','Yazılımları seç ve kuyruğu hazırla',(1,)),self.tile('Güncellemeleri kontrol et','Yüklü sürümleri karşılaştır',(2,)),self.tile('Kurulum profili oluştur','Bilgisayar tercihlerini kaydet',(3,)),self.tile('Dosyaları yedekle','Klasör tercihlerini yönet',(4,)),self.tile('Sürücüleri kontrol et','Donanım sürücülerini incele',(5,)),self.tile('Kurulum asistanı','Yeni Windows kurulumunu planla',(7,))],3)
+            l.addWidget(label('Son İşlemler',17,True))
+            self.dashboard_recent=self.placeholder_table(['Tarih','İşlem','Durum'])
+            self.dashboard_recent.setMinimumHeight(170);self.dashboard_recent.setMaximumHeight(250)
+            l.addWidget(self.dashboard_recent)
+            l.addWidget(button('Tüm işlem geçmişini aç  →',lambda:self.switch(8)))
+        elif i==1:self.installer(l)
+        elif i==2:self.updates(l)
+        elif i==3:self.profiles(l)
+        elif i==4:self.files(l)
+        elif i==5:self.drivers(l)
+        elif i==6:self.tools(l)
+        elif i==7:self.wizard(l)
+        elif i==8:self.history(l)
+        else:self.settings(l)
+
+    def dashboard_snapshot(self):
+        """Read-only local system overview. Never assumes winget is installed."""
+        system=f'{platform.system()} {platform.release()} • {platform.machine()}'
+        try:
+            usage=shutil.disk_usage(Path.home().anchor or str(Path.home()))
+            used=usage.used / (1024**3); total=usage.total / (1024**3)
+            disk=f'{used:.1f} / {total:.1f} GB (%{usage.used / usage.total * 100:.0f})' if usage.total else 'Bilgi alınamadı'
+        except OSError:
+            disk='Bilgi alınamadı'
+        winget='Hazır' if sys.platform=='win32' and shutil.which('winget') else 'Windows üzerinde bulunamadı' if sys.platform=='win32' else 'Yalnızca Windows'
+        events=load_events()
+        backups=[e for e in events if 'backup' in str(e.get('type','')).lower() or 'yedek' in str(e.get('type','')).lower()]
+        last=backups[0].get('date','')[:16].replace('T',' ') if backups else 'Henüz kayıt yok'
+        return {'system':system,'disk':disk,'winget':winget,'backup':last},events[:5]
+
+    def refresh_dashboard(self):
+        if not hasattr(self,'dashboard_metrics'):return
+        try:
+            values,events=self.dashboard_snapshot()
+            for key,widget in self.dashboard_metrics.items(): widget.setText(values.get(key,'—'))
+            table=self.dashboard_recent;table.setRowCount(0)
+            for event in events:
+                row=table.rowCount();table.insertRow(row)
+                for col,item in enumerate((event.get('date','')[:19].replace('T',' '),event.get('type',''),event.get('status',''))):
+                    table.setItem(row,col,QTableWidgetItem(str(item)))
+            if not events:
+                table.setRowCount(1)
+                table.setItem(0,1,QTableWidgetItem('Henüz işlem kaydı yok'))
+        except (OSError,ValueError,TypeError) as exc:
+            self.statusBar().showMessage('Sistem özeti okunamadı: '+str(exc)[:180],7000)
+
+    def installer(self,l):
+        self.title(l,'Program Kurucu','Gerekli program önerileri, bilgisayarındaki gerçek yüklü uygulamalar ve çevrimiçi arama sonuçları ayrı gösterilir.')
+        mode_row=hbox();mode_row.addWidget(label('Görünüm:',11,True));self.installer_view=QComboBox();self.installer_view.addItems(['Gerekli Programlar','Bilgisayarımda Yüklü Programlar','Arama Sonuçları']);self.installer_view.currentTextChanged.connect(self.change_installer_view);mode_row.addWidget(self.installer_view);mode_row.addStretch();l.addLayout(mode_row)
+        self.installer_view_description=label('Gerekli Programlar: yeni kurulan Windows için öneriler. Bunlar bilgisayarında yüklü olduğu anlamına gelmez.',11,muted=True);l.addWidget(self.installer_view_description)
+        # Visible only in installed-program inventory: quick switching without re-scanning.
+        self.inventory_tabs=QWidget();tabs=hbox(7);tabs.setContentsMargins(0,3,0,3);self.inventory_tabs.setLayout(tabs)
+        self.inventory_tab_buttons={}
+        for source_key,caption in [('all','Tümü'),('system','Sistem'),('store','Microsoft Store / Appx'),('desktop','Store dışı')]:
+            tab=button(caption,lambda _=False,k=source_key:self.set_installed_source_filter(k))
+            tab.setObjectName('inventoryTab');tab.setCheckable(True)
+            tab.setToolTip('Yüklü uygulamaları yeniden taramadan bu kaynağa göre göster')
+            self.inventory_tab_buttons[source_key]=tab;tabs.addWidget(tab)
+        tabs.addStretch();l.addWidget(self.inventory_tabs);self.inventory_tabs.setVisible(False)
+        self.refresh_inventory_tab_labels()
+
+        bar=hbox();self.search=QLineEdit();self.search.setPlaceholderText('Program ara...');self.search.textChanged.connect(self.refresh_catalog);self.search.returnPressed.connect(self.search_winget);bar.addWidget(self.search,1)
+        self.cat=QComboBox();self.cat.addItems(['Tüm kategoriler','İnternet','Medya','Araçlar','Geliştirme']);self.cat.currentIndexChanged.connect(self.refresh_catalog);bar.addWidget(self.cat);l.addLayout(bar)
+        l.addWidget(label('Gerçek kurulum yalnızca Windows üzerinde winget hazırsa ve açık onay verirsen başlar. GitHub ve diğer kaynak sonuçları otomatik kurulmaz.',10,muted=True))
+        icons=hbox();icons.addWidget(button('Tüm kaynaklarda ara',self.search_winget,True));icons.addWidget(button('Uygulama logolarını indir / yenile',self.download_icons));icons.addWidget(button('Winget durumunu denetle',self.check_winget));icons.addWidget(button('Bilgisayarımdaki programları listele',self.open_installed_inventory));icons.addStretch();l.addLayout(icons)
+        sources=hbox()
+        sources.addWidget(label('Kaynak grubu:',10,True))
+        self.discovery_group=QComboBox()
+        self.discovery_group.addItems(list(SOURCE_GROUPS))
+        self.discovery_group.currentTextChanged.connect(self.refresh_discovery_sources)
+        sources.addWidget(self.discovery_group)
+        self.discovery_source=QComboBox()
+        self.discovery_source.addItems(providers_in_group(self.discovery_group.currentText()))
+        self.discovery_source.setToolTip('Winget dışındaki kaynaklar varsayılan tarayıcıda açılır; RunDows bu sitelerden otomatik EXE kurmaz.')
+        sources.addWidget(self.discovery_source,1)
+        sources.addWidget(button('Kaynakta ara ↗',self.search_other_sources,True))
+        l.addLayout(sources)
+        l.addWidget(label('Winget, Store, GitHub ve kuruluysa Chocolatey/Scoop birlikte aranır. Diğer kaynaklar tarayıcıda açılır. Üçüncü taraf sitelerin çalışırlığı/güvenliği doğrulanmamıştır; değiştirilmiş kurucular otomatik indirilmez veya kurulmaz.',10,muted=True))
+        self.installed_note=label('Bu öneri listesi bilgisayarındaki yüklü program listesi değildir. Yüklüleri görmek için üstten ilgili görünümü seç.',10,muted=True);l.addWidget(self.installed_note)
+        self.remote_note=label('Program adını yazıp Enter’a bas: kaynaklar tek listede gösterilir.',10,muted=True);l.addWidget(self.remote_note)
+        filter_row=hbox(); filter_row.addWidget(label('Sonuçları göster:',10,True))
+        self.source_filter=QComboBox()
+        self.source_filter.addItems(['Tüm kaynaklar','Winget','Microsoft Store','GitHub','Chocolatey','Scoop'])
+        self.source_filter.currentIndexChanged.connect(self.refresh_catalog)
+        filter_row.addWidget(self.source_filter)
+        filter_row.addStretch()
+        l.addLayout(filter_row)
+        self.compare_note=label('Kaynaklar ayrı gösterilir; aynı adlı yazılımlar otomatik olarak eşdeğer kabul edilmez.',10,muted=True)
+        l.addWidget(self.compare_note)
+        self.catalog=QTableWidget();self.catalog.setColumnCount(6);self.catalog.setHorizontalHeaderLabels(['Seç','Logo','Program','Yayıncı','Paket kimliği / Sürüm','Kaynak / Bağlantı']);self.catalog.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch)
+        self.catalog.setColumnHidden(1,True);self.catalog.setIconSize(QSize(36,36));self.catalog.setAlternatingRowColors(True);self.catalog.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers);self.catalog.verticalHeader().hide();self.catalog.setMinimumHeight(420);l.addWidget(self.catalog)
+        row=hbox();self.count=label('0 program seçildi',11,True);row.addWidget(self.count);row.addStretch();row.addWidget(button('Seçimleri temizle',self.clear_selected));self.remove_installed_button=button('Seçili programı kaldır',self.uninstall_selected_installed);row.addWidget(self.remove_installed_button);self.remove_installed_button.setVisible(False);self.catalog_install_button=button('Seçilen Winget paketlerini kur  →',self.preview_install,True);row.addWidget(self.catalog_install_button);l.addLayout(row);self.refresh_catalog()
+        l.addWidget(label('İçe aktarılan profilde katalog dışı paketler varsa seçili sayısına dâhildir; kurulumdan önce tüm kimlikler onay ekranında listelenir.',10,muted=True))
+
+    def refresh_catalog(self,*_):
+        if self.installer_mode=='Bilgisayarımda Yüklü Programlar':
+            return self.render_installed_inventory()
+        term=self.search.text().casefold();cat=self.cat.currentText()
+        rows=[p for p in (CATALOG if self.installer_mode=='Gerekli Programlar' else []) if (term in p[0].casefold() or term in p[1].casefold() or term in p[2].casefold()) and (cat=='Tüm kategoriler' or p[3]==cat)]
+        if self.installer_mode=='Arama Sonuçları' and cat=='Tüm kategoriler' and self.remote_query.casefold()==term and term:
+            known={p[2] for p in rows}
+            rows += [p for p in self.remote_items if p[2] not in known]
+        github_rows = self.github_items if self.installer_mode=='Arama Sonuçları' and cat=='Tüm kategoriler' and term and self.remote_query.casefold()==term else []
+        other_rows = self.extra_source_items if self.installer_mode=='Arama Sonuçları' and cat=='Tüm kategoriler' and term and self.remote_query.casefold()==term else []
+        chosen = self.source_filter.currentText() if self.source_filter else 'Tüm kaynaklar'
+        if chosen != 'Tüm kaynaklar':
+            if chosen != 'Winget': rows=[]
+            if chosen != 'GitHub': github_rows=[]
+            other_rows=[entry for entry in other_rows if entry.get('source')==chosen]
+        view_items = ([{'name': r[0], 'source':'winget'} for r in rows]
+                      + [{'name':r['name'], 'source':'GitHub'} for r in github_rows]
+                      + [{'name':r['name'], 'source':r['source']} for r in other_rows])
+        matches = [values for values in comparison_groups(view_items).values() if len({v['source'] for v in values}) > 1]
+        if self.source_filter:
+            self.compare_note.setText(f'{len(view_items)} sonuç · {len(matches)} aynı adla farklı kaynak eşleşmesi. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez.')
+        self.catalog.setRowCount(len(rows)+len(github_rows)+len(other_rows))
+        for i,(name,publisher,pid,category) in enumerate(rows):
+            check=QCheckBox();check.setChecked(pid in self.selected or pid in self.extra_packages);check.setEnabled(pid not in self.installed_catalog_ids);check.setToolTip('Zaten yüklü' if pid in self.installed_catalog_ids else 'Kurulum için seç');check.toggled.connect(lambda state,k=pid:self.select_pid(k,state))
+            wrap=QWidget();wlay=QHBoxLayout(wrap);wlay.setContentsMargins(10,0,0,0);wlay.addWidget(check);wlay.addStretch();self.catalog.setCellWidget(i,0,wrap)
+            for j,value in enumerate(((name+'  ✓ Yüklü') if pid in self.installed_catalog_ids else name,publisher,pid),start=2):self.catalog.setItem(i,j,QTableWidgetItem(value))
+            self.catalog.item(i,2).setIcon(package_icon(pid,name))
+            self.catalog.setItem(i,5,QTableWidgetItem(source_classification('winget')))
+            self.catalog.setRowHeight(i,47)
+        for offset,repo in enumerate(github_rows):
+            index=len(rows)+offset
+            self.catalog.setItem(index,0,QTableWidgetItem('—'))
+            self.catalog.item(index,0).setToolTip('GitHub projesi; doğrulanmış Winget paket kimliği yok. Otomatik kurulum desteklenmez.')
+            repo_name=QTableWidgetItem(repo['name']);repo_name.setIcon(package_icon(repo['name'],repo['name'].split('/')[-1],'GitHub'));self.catalog.setItem(index,2,repo_name)
+            self.catalog.setItem(index,3,QTableWidgetItem('GitHub · proje'))
+            self.catalog.setItem(index,4,QTableWidgetItem('Kurulum doğrulanmadı'))
+            open_button=button('Projeyi aç ↗',lambda checked=False,url=repo['url']:QDesktopServices.openUrl(QUrl(url)))
+            open_button.setToolTip(repo['description'] or 'GitHub deposunu tarayıcıda incele')
+            self.catalog.setCellWidget(index,5,open_button)
+            self.catalog.setRowHeight(index,47)
+        for offset,entry in enumerate(other_rows):
+            index=len(rows)+len(github_rows)+offset
+            self.catalog.setItem(index,0,QTableWidgetItem('—'))
+            self.catalog.item(index,0).setToolTip('Dış kaynak bağlantısı; RunDows üzerinden otomatik kurulum desteklenmez.')
+            entry_name=QTableWidgetItem(entry['name']);entry_name.setIcon(package_icon(entry['id'],entry['name'],entry['source']));self.catalog.setItem(index,2,entry_name)
+            self.catalog.setItem(index,3,QTableWidgetItem(entry['source']))
+            self.catalog.setItem(index,4,QTableWidgetItem(entry['id']))
+            action=button('Kaynakta aç ↗',lambda checked=False,url=entry['url']:QDesktopServices.openUrl(QUrl(url)))
+            action.setToolTip(source_classification(entry['source']) + '. Otomatik kurulum yapılmaz.')
+            self.catalog.setCellWidget(index,5,action)
+            self.catalog.setRowHeight(index,47)
+        self.catalog.setColumnWidth(0,42);self.catalog.setColumnWidth(1,53);self.catalog.setColumnWidth(3,145);self.catalog.setColumnWidth(4,205);self.catalog.setColumnWidth(5,158)
+        self.update_install_selection_state()
+
+    def update_install_selection_state(self):
+        count=len(self.selected)+len(self.extra_packages)
+        self.count.setText(f'{count} kurulabilir Winget paketi seçildi')
+        if hasattr(self,'catalog_install_button'):
+            self.catalog_install_button.setEnabled(count > 0 and self.installer_mode!='Bilgisayarımda Yüklü Programlar')
+            self.catalog_install_button.setToolTip(
+                'Seçili Winget paketlerini onaylayarak kur' if count else
+                'Kurmak için Winget kaynaklı bir paketin Seç kutusunu işaretle. GitHub sonuçları yalnızca proje bağlantısıdır.'
+            )
+
+    def search_winget(self):
+        term=self.search.text().strip()
+        if len(term)<2:
+            self.remote_note.setText('Winget araması için en az 2 karakter yaz.')
+            return
+        if self.remote_search_worker and self.remote_search_worker.isRunning():
+            self.remote_note.setText('Bir arama sürüyor; tamamlanınca tekrar deneyebilirsin.')
+            return
+        self.installer_view.setCurrentText('Arama Sonuçları')
+        self.remote_note.setText('Winget, Store, GitHub ve yerel paket yöneticilerinde aranıyor: '+term)
+        self.remote_search_worker=WingetSearchWorker(term)
+        self.remote_search_worker.completed.connect(self.winget_search_finished)
+        self.remote_search_worker.start()
+
+    def refresh_discovery_sources(self, group):
+        self.discovery_source.clear()
+        self.discovery_source.addItems(providers_in_group(group))
+
+    def search_other_sources(self):
+        provider=self.discovery_source.currentText()
+        if provider=='Winget (uygulama içi)':
+            self.search_winget()
+            return
+        try:
+            url=discovery_url(provider,self.search.text())
+        except ValueError as exc:
+            QMessageBox.information(self,'Arama',str(exc))
+            return
+        details = (
+            "Bu kaynakta değiştirilmiş kurulum dosyaları bulunabilir. Yayıncıyı, dijital imzayı ve dosya güvenliğini doğrula.\n\n"
+            if is_external_unverified(provider)
+            else "Bağlantı tarayıcıda açılacak. Paket yayıncısını ve indirme adresini doğrula.\n\n"
+        )
+        choice=QMessageBox.question(
+            self,'Dış kaynakta arama', f'{provider} üzerinde arama yapılsın mı?\n\n'+details+url,
+            QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)
+        if choice==QMessageBox.StandardButton.Yes:
+            if not QDesktopServices.openUrl(QUrl(url)):
+                QMessageBox.warning(self,'Bağlantı açılamadı','Bağlantı varsayılan tarayıcıda açılamadı.')
+
+    def winget_search_finished(self,term,items,error,github_items,github_error,extra_items,extra_error):
+        if term!=self.search.text().strip():
+            self.remote_note.setText('Arama metni değişti. Yeni terimle tekrar arayabilirsin.')
+            return
+        self.remote_query=term;self.remote_items=items;self.github_items=github_items;self.extra_source_items=extra_items
+        self.remote_note.setText(f'{len(items)} winget paketi (kurulabilir), {len(github_items)} GitHub projesi, {len(extra_items)} diğer kaynak sonucu (bağlantı).'
+                                 + (f' Winget: {error[:95]}' if error else '')
+                                 + (f' GitHub: {github_error[:95]}' if github_error else '')
+                                 + (f' Diğer: {extra_error[:120]}' if extra_error else ''))
+        self.refresh_catalog()
+        self.queue_logos([('winget',p[2],p[0]) for p in items] +
+                         [('GitHub',p['name'],p['name'].split('/')[-1]) for p in github_items] +
+                         [(p['source'],p['id'],p['name']) for p in extra_items])
+
+    def scan_catalog_installed(self):
+        if self.catalog_scan_worker and self.catalog_scan_worker.isRunning():return
+        if sys.platform!='win32':
+            QMessageBox.information(self,'Windows gerekli','Program envanteri yalnızca Windows üzerinde taranabilir.');return
+        self.catalog_scan_busy=True
+        self.installed_note.setText('Yüklü programlar arka planda taranıyor…')
+        self.catalog_scan_worker=FullInventoryWorker()
+        self.catalog_scan_worker.completed.connect(self.catalog_installed_finished)
+        self.catalog_scan_worker.start()
+
+    def change_installer_view(self, mode):
+        self.installer_mode=mode
+        descriptions={
+            'Gerekli Programlar':'Yeni kurulan Windows için önerilen yazılımlar. Bu liste bilgisayarında nelerin yüklü olduğunu göstermez.',
+            'Bilgisayarımda Yüklü Programlar':'Windows kayıtları ve Microsoft Store/Appx üzerinden taranan yüklü uygulamalar. Kayıtsız taşınabilir programlar listelenmeyebilir.',
+            'Arama Sonuçları':'Enter ile Winget, Store, GitHub ve diğer desteklenen kaynaklarda ara; sadece Winget paketleri doğrudan kurulabilir.',
+        }
+        self.installer_view_description.setText(descriptions.get(mode,''))
+        self.inventory_tabs.setVisible(mode=='Bilgisayarımda Yüklü Programlar')
+        self.remove_installed_button.setVisible(mode=='Bilgisayarımda Yüklü Programlar')
+        self.cat.setEnabled(mode!='Bilgisayarımda Yüklü Programlar')
+        self.source_filter.setEnabled(mode=='Arama Sonuçları')
+        if mode=='Bilgisayarımda Yüklü Programlar' and not self.installed_inventory and not self.catalog_scan_busy:
+            self.scan_catalog_installed()
+        else:self.refresh_catalog()
+
+    def open_installed_inventory(self):
+        self.installer_view.setCurrentText('Bilgisayarımda Yüklü Programlar')
+        if self.installed_inventory:self.scan_catalog_installed()
+
+    def refresh_inventory_tab_labels(self):
+        from services import installed_source_counts
+        totals=installed_source_counts(self.installed_inventory)
+        for key,caption in [('all','Tümü'),('system','Sistem'),('store','Microsoft Store / Appx'),('desktop','Store dışı')]:
+            b=self.inventory_tab_buttons[key]
+            b.setText(f'{caption} ({totals[key]})')
+            b.setChecked(key==self.installed_source_filter)
+            b.setProperty('active',str(key==self.installed_source_filter).lower())
+            b.style().unpolish(b);b.style().polish(b)
+
+    def set_installed_source_filter(self,source_key):
+        if source_key not in ('all','system','store','desktop'): return
+        self.installed_source_filter=source_key
+        self.refresh_inventory_tab_labels()
+        if self.installer_mode=='Bilgisayarımda Yüklü Programlar':self.render_installed_inventory()
+
+    def render_installed_inventory(self):
+        from services import filter_installed_inventory, installed_source_kind
+        term=self.search.text().strip().casefold()
+        items=filter_installed_inventory(self.installed_inventory,self.installed_source_filter,term)
+        self.visible_installed_inventory=items
+        self.catalog.setRowCount(len(items))
+        for row,p in enumerate(items):
+            self.catalog.setItem(row,0,QTableWidgetItem(''))
+            name=QTableWidgetItem(p['name']);name.setIcon(installed_program_icon(p))
+            self.catalog.setItem(row,2,name)
+            self.catalog.setItem(row,3,QTableWidgetItem(p.get('publisher','')))
+            self.catalog.setItem(row,4,QTableWidgetItem(p.get('version','')))
+            kind=installed_source_kind(p)
+            group={'system':'Sistem uygulaması','store':'Microsoft Store / Appx','desktop':'Store dışı'}[kind]
+            self.catalog.setItem(row,5,QTableWidgetItem(group+' · '+p.get('source','')))
+            self.catalog.setRowHeight(row,45)
+        self.catalog.setColumnWidth(0,42);self.catalog.setColumnHidden(1,True)
+        self.catalog.setColumnWidth(3,160);self.catalog.setColumnWidth(4,145);self.catalog.setColumnWidth(5,245)
+        self.refresh_inventory_tab_labels()
+        self.compare_note.setText(f'{len(items)} program gösteriliyor · Toplam {len(self.installed_inventory)} kayıt. Sistem / Store / Store dışı grupları kayıt türüne göre belirlenir; kesin indirme kaynağını kanıtlamaz.')
+        self.catalog_install_button.setEnabled(False)
+        self.count.setText('Kaldırmak için bir program satırı seçin · Sistem öğeleri korunur')
+
+    def uninstall_selected_installed(self):
+        from services import uninstall_spec
+        row=self.catalog.currentRow()
+        items=getattr(self,'visible_installed_inventory',[])
+        if row<0 or row>=len(items):
+            QMessageBox.information(self,'Program seç','Kaldırılacak programı listeden seçin.');return
+        item=items[row]
+        try:cmd=uninstall_spec(item)
+        except ValueError as exc:
+            QMessageBox.warning(self,'Kaldırma kullanılamıyor',str(exc));return
+        answer=QMessageBox.question(self,'Program kaldırmayı onayla',
+            f"{item['name']} kaldırılacak. Programın kendi kaldırma işlemi başlayacak.\n\nDevam edilsin mi?",
+            QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
+        if answer!=QMessageBox.StandardButton.Yes:return
+        try:
+            subprocess.Popen(cmd,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            save_event('uninstall','Başlatıldı',item['name'])
+            self.installed_note.setText('Kaldırıcı başlatıldı. Tamamlandıktan sonra programları yeniden tarayın.')
+        except OSError as exc:
+            QMessageBox.warning(self,'Kaldırıcı başlatılamadı',str(exc))
+
+    def catalog_installed_finished(self,packages,error):
+        self.catalog_scan_busy=False
+        if error:
+            self.installed_note.setText('Tarama başarısız: '+error[:200]);return
+        self.installed_inventory=packages
+        self.refresh_inventory_tab_labels()
+        self.queue_logos([('installed',str(entry.get('id') or entry.get('name') or ''),str(entry.get('name') or ''))
+                          for entry in packages if entry.get('name')])
+        self.installed_note.setText(f'{len(packages)} yüklü uygulama kaydı bulundu (Windows kayıtları ve Store/Appx).')
+        self.refresh_catalog()
+
+    def download_icons(self):
+        if self.icon_worker and self.icon_worker.isRunning():return
+        self.icon_worker=IconFetcher()
+        self.icon_worker.progress.connect(lambda x:self.statusBar().showMessage(x,4000))
+        self.icon_worker.done.connect(self.icons_finished)
+        self.icon_worker.start()
+        self.statusBar().showMessage('Gerçek marka logoları indiriliyor…')
+
+    def icons_finished(self,ok,failed):
+        self.refresh_catalog()
+        self.statusBar().showMessage(f'{ok} logo hazır, {failed} logo indirilemedi.',10000)
+        if failed: QMessageBox.information(self,'Logo durumu',f'{ok} logo hazır. {failed} logo indirilemedi. İnternet bağlantısını kontrol edip tekrar deneyebilirsin.')
+
+    def check_winget(self):
+        if sys.platform!='win32': QMessageBox.information(self,'Winget','Winget kurulumu yalnızca Windows üzerinde kullanılabilir.');return False
+        try:
+            result=subprocess.run(['winget','--version'],capture_output=True,text=True,timeout=12,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            if result.returncode:raise OSError(result.stderr.strip() or 'winget çalışmadı')
+            QMessageBox.information(self,'Winget',f'Winget hazır: {result.stdout.strip()}')
+            return True
+        except (OSError,subprocess.TimeoutExpired) as exc:
+            QMessageBox.warning(self,'Winget bulunamadı','Windows App Installer / winget gerekli.\n'+str(exc));return False
+
+    def select_pid(self,pid,state):
+        target=self.selected if pid in {p[2] for p in CATALOG} else self.extra_packages
+        (target.add if state and pid not in self.installed_catalog_ids else target.discard)(pid);self.update_install_selection_state()
+
+    def clear_selected(self):self.selected.clear();self.extra_packages.clear();self.refresh_catalog()
+
+    def preview_install(self):
+        if not (self.selected or getattr(self, 'extra_packages', set())):QMessageBox.information(self,'RunDows','Kurulum için Winget kaynağından bir paket seç. GitHub projeleri ve dış kaynak bağlantıları doğrudan kurulamaz.');return
+        if sys.platform!='win32':QMessageBox.warning(self,'Windows gerekli','Kurulum yalnızca Windows üzerinde çalışır.');return
+        if self.installer_worker and self.installer_worker.isRunning():return
+        ids=sorted((self.selected | getattr(self, 'extra_packages', set())) - self.installed_catalog_ids)
+        if not ids:QMessageBox.information(self,'RunDows','Seçilen paketler zaten yüklü.');return
+        lines='\n'.join(f'• {next((row[0] for row in CATALOG if row[2]==pid),pid)}  ({pid})' for pid in ids)
+        response=QMessageBox.question(self,'Kurulumu onayla',f'{len(ids)} paket winget kullanılarak kurulacak:\n\n{lines}\n\nBazı paketler yönetici izni isteyebilir. Devam edilsin mi?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
+        if response != QMessageBox.StandardButton.Yes:return
+        self.install_dialog=QDialog(self);self.install_dialog.setWindowTitle('RunDows — Kurulum Kuyruğu');self.install_dialog.resize(730,490)
+        box=QVBoxLayout(self.install_dialog);self.install_label=label('Kurulum başlıyor…',12,True);box.addWidget(self.install_label)
+        self.install_progress=QProgressBar();self.install_progress.setRange(0,len(ids));box.addWidget(self.install_progress)
+        self.install_log=QTextEdit();self.install_log.setReadOnly(True);box.addWidget(self.install_log)
+        cancel=button('Kurulumu durdur',self.cancel_install);box.addWidget(cancel)
+        self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
+        self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid}')))
+        self.installer_worker.completed.connect(self.install_finished)
+        self.install_dialog.finished.connect(lambda _:self.cancel_install() if self.installer_worker and self.installer_worker.isRunning() else None)
+        self.installer_worker.start();self.install_dialog.show()
+
+    def cancel_install(self):
+        if self.installer_worker and self.installer_worker.isRunning():
+            self.installer_worker.cancel();self.install_label.setText('Durdurma isteği gönderildi…')
+
+    def install_finished(self,success,failure):
+        clear_owned_downloads(USER_DIR / 'temp-downloads')
+        self.install_progress.setValue(min(self.install_progress.maximum(),success+failure))
+        self.install_label.setText(f'Tamamlandı: {success} başarılı, {failure} başarısız')
+        self.install_log.append(f'\nSONUÇ: {success} başarılı, {failure} başarısız')
+        USER_DIR.mkdir(parents=True,exist_ok=True)
+        with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
+            fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'success':success,'failure':failure,'packages':self.installer_worker.ids},ensure_ascii=False)+'\n')
+
+    def updates(self,l):
+        self.title(l,'Güncelleme Merkezi','Winget ile güncellemeleri tara, filtrele ve seçerek yükle.')
+        row=hbox();self.upgrade_scan_btn=button('↻  Güncellemeleri tara',self.scan_updates);row.addWidget(self.upgrade_scan_btn)
+        self.upgrade_all_btn=button('Tümünü seç',self.toggle_all_visible_upgrades);row.addWidget(self.upgrade_all_btn)
+        self.upgrade_start_btn=button('Seçilenleri güncelle',self.preview_upgrade,True);row.addWidget(self.upgrade_start_btn);row.addStretch();l.addLayout(row)
+        searchrow=hbox();searchrow.addWidget(label('Program filtrele:',11,True))
+        self.upgrade_search=QLineEdit();self.upgrade_search.setPlaceholderText('Program adı veya paket kimliği...');self.upgrade_search.textChanged.connect(self.render_upgrades);self.upgrade_search.returnPressed.connect(self.search_updates_on_enter);searchrow.addWidget(self.upgrade_search,1);l.addLayout(searchrow)
+        self.upgrade_status=label('Tarama yapılmadı. Programları görmek için “Güncellemeleri tara” düğmesine bas.',13,True);self.upgrade_status.setObjectName('upgradeCount');l.addWidget(self.upgrade_status)
+        self.upgrades_table=self.placeholder_table(['Seç','Program','Paket kimliği','Mevcut sürüm','Yeni sürüm'])
+        self.upgrades_table.horizontalHeader().setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch)
+        self.upgrades_table.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch)
+        self.upgrades_table.verticalHeader().hide()  # Toplam sonuç sayısı üstte; satır numaraları gereksiz.
+        self.upgrades_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Fixed)
+        self.upgrades_table.setColumnWidth(0,54)
+        self.upgrades_table.setIconSize(QSize(27,27))
+        self.upgrades_table.setMinimumHeight(240);l.addWidget(self.upgrades_table)
+        l.addWidget(label('Not: Yalnızca winget tarafından tanınan ve güvenilir biçimde ayrıştırılabilen paketler listelenir. Güncelleme başlamadan önce onay istenir.',10,muted=True))
+        self.upgrade_panel=panel(vbox(7))
+        self.upgrade_panel_layout=self.upgrade_panel.layout()
+        self.upgrade_panel_layout.addWidget(label('Güncelleme işlemi',15,True))
+        self.upgrade_label=label('Henüz işlem başlatılmadı.',11,True)
+        self.upgrade_panel_layout.addWidget(self.upgrade_label)
+        self.upgrade_stage_label=label('Hazır',10,muted=True)
+        self.upgrade_panel_layout.addWidget(self.upgrade_stage_label)
+        self.upgrade_progress=QProgressBar();self.upgrade_progress.setRange(0,100)
+        self.upgrade_progress.setFormat('%p%% · genel ilerleme (aşama tahmini)')
+        self.upgrade_panel_layout.addWidget(self.upgrade_progress)
+        self.upgrade_log=QTextEdit();self.upgrade_log.setReadOnly(True)
+        self.upgrade_log.setMinimumHeight(100);self.upgrade_log.setMaximumHeight(170)
+        self.upgrade_panel_layout.addWidget(self.upgrade_log)
+        commands=hbox()
+        self.upgrade_cancel_btn=button('Durdur',self.cancel_upgrade)
+        self.upgrade_cancel_btn.setEnabled(False);commands.addWidget(self.upgrade_cancel_btn)
+        self.upgrade_toggle_btn=button('Ayrıntıları gizle',self.toggle_upgrade_details)
+        commands.addWidget(self.upgrade_toggle_btn)
+        commands.addStretch();self.upgrade_panel_layout.addLayout(commands)
+        self.upgrade_panel.hide();l.addWidget(self.upgrade_panel)
+
+
+    def search_updates_on_enter(self):
+        """Enter filters existing scan results; fetch results if never scanned."""
+        if self.scan_worker and self.scan_worker.isRunning():
+            return
+        if not getattr(self, 'upgrades_scanned_once', False):
+            self.scan_updates()
+            return
+        self.render_upgrades()
+        count = self.upgrades_table.rowCount()
+        query = self.upgrade_search.text().strip()
+        self.upgrade_status.setText(
+            f'“{query}” için {count} eşleşen güncelleme.' if query
+            else f'{count} güncellenebilir paket listeleniyor.'
+        )
+
+    def scan_updates(self):
+        if sys.platform!='win32':QMessageBox.warning(self,'Windows gerekli','Winget taraması yalnızca Windows üzerinde çalışır.');return
+        if (self.scan_worker and self.scan_worker.isRunning()) or (self.upgrade_worker and self.upgrade_worker.isRunning()):return
+        self.upgrade_status.setText('Güncellemeler taranıyor…');self.set_upgrade_busy(True);self.scan_worker=UpgradeScanWorker();self.scan_worker.completed.connect(self.show_scan_results);self.scan_worker.start()
+
+    def show_scan_results(self,items,error):
+        self.set_upgrade_busy(False);self.upgrades_scanned_once=not bool(error);self.available_upgrades=items;self.selected_upgrades.clear();self.render_upgrades()
+        self.queue_logos([('winget',item['id'],item['name']) for item in items])
+        self.upgrade_status.setText(('Tarama hatası: '+error) if error else (f'{len(items)} güncellenebilir paket bulundu.' if items else 'Winget tarafından listelenen güncelleme bulunamadı.'))
+
+    def set_upgrade_busy(self,busy):
+        for name in ('upgrade_scan_btn','upgrade_all_btn','upgrade_start_btn'):
+            if hasattr(self,name):getattr(self,name).setEnabled(not busy)
+
+    def visible_upgrades(self):
+        """Return only currently filtered update entries."""
+        query=self.upgrade_search.text().casefold().strip() if hasattr(self,'upgrade_search') else ''
+        return [item for item in self.available_upgrades
+                if not query or query in (item['name']+' '+item['id']).casefold()]
+
+    def update_upgrade_selection_buttons(self):
+        visible_ids={item['id'] for item in self.visible_upgrades()}
+        all_visible_selected=bool(visible_ids) and visible_ids.issubset(self.selected_upgrades)
+        self.upgrade_all_btn.setText('Seçimi kaldır' if all_visible_selected else 'Tümünü seç')
+        self.upgrade_all_btn.setEnabled(bool(visible_ids) and
+                                        not (self.scan_worker and self.scan_worker.isRunning()) and
+                                        not (self.upgrade_worker and self.upgrade_worker.isRunning()))
+        self.upgrade_start_btn.setText(f'Seçilenleri güncelle ({len(self.selected_upgrades)})')
+
+    def render_upgrades(self):
+        table=self.upgrades_table;table.setRowCount(0)
+        visible=self.visible_upgrades()
+        for i,item in enumerate(visible):
+            table.insertRow(i)
+            check=QCheckBox();check.setObjectName('upgradeSelect')
+            check.setStyleSheet('QCheckBox::indicator {width:19px; height:19px;}')
+            check.setChecked(item['id'] in self.selected_upgrades)
+            check.toggled.connect(lambda state,pid=item['id']:self.toggle_upgrade(pid,state))
+            selection_cell=QWidget();selection_layout=QHBoxLayout(selection_cell)
+            selection_layout.setContentsMargins(0,0,0,0)
+            selection_layout.addStretch();selection_layout.addWidget(check);selection_layout.addStretch()
+            table.setCellWidget(i,0,selection_cell)
+            name_cell=QTableWidgetItem(item['name'])
+            name_cell.setIcon(package_icon(item['id'],item['name']))
+            table.setItem(i,1,name_cell)
+            for j,key in enumerate(('id','current','available'),2):
+                cell=QTableWidgetItem(item[key])
+                if key=='available':
+                    cell.setForeground(QColor('#15975b' if self.theme=='light' else '#61df9a'))
+                    font=cell.font();font.setBold(True);cell.setFont(font)
+                table.setItem(i,j,cell)
+            table.setRowHeight(i,40)
+        self.update_upgrade_selection_buttons()
+
+    def toggle_upgrade(self,pid,checked):
+        (self.selected_upgrades.add if checked else self.selected_upgrades.discard)(pid)
+        self.update_upgrade_selection_buttons()
+
+    def toggle_all_visible_upgrades(self):
+        visible_ids={item['id'] for item in self.visible_upgrades()}
+        if not visible_ids:return
+        if visible_ids.issubset(self.selected_upgrades):
+            self.selected_upgrades.difference_update(visible_ids)
+        else:
+            self.selected_upgrades.update(visible_ids)
+        self.render_upgrades()
+
+    def select_all_upgrades(self):
+        """Compatibility action: select the currently visible packages."""
+        self.selected_upgrades.update(item['id'] for item in self.visible_upgrades())
+        self.render_upgrades()
+
+    def clear_upgrades(self):
+        self.selected_upgrades.clear();self.render_upgrades()
+
+    def preview_upgrade(self):
+        ids=sorted(self.selected_upgrades)
+        if not ids:QMessageBox.information(self,'RunDows','Önce güncellenecek programları seç veya tarama yap.');return
+        if sys.platform!='win32':return
+        if self.upgrade_worker and self.upgrade_worker.isRunning():return
+        desc='\n'.join('• '+next((i['name']+' ('+i['current']+' → '+i['available']+')' for i in self.available_upgrades if i['id']==pid),pid) for pid in ids)
+        response=QMessageBox.question(self,'Güncellemeleri onayla',f'{len(ids)} paket güncellenecek:\n\n{desc}\n\nBazı paketler yönetici izni isteyebilir. Devam edilsin mi?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
+        if response!=QMessageBox.StandardButton.Yes:return
+        self.upgrade_panel.show()
+        self.upgrade_progress.setValue(0)
+        self.upgrade_label.setText(f'0/{len(ids)} paket tamamlandı')
+        self.upgrade_stage_label.setText('Başlatılıyor · aşama yüzdeleri tahminidir')
+        self.upgrade_log.clear()
+        self.upgrade_cancel_btn.setEnabled(True)
+        self._upgrade_total=len(ids);self._upgrade_stage_percent=0;self._upgrade_current=0
+        self.upgrade_worker=UpgradeWorker(ids)
+        self.upgrade_worker.output.connect(self.upgrade_log.append)
+        self.upgrade_worker.output.connect(self.on_upgrade_output)
+        self.upgrade_worker.progress.connect(self.on_upgrade_progress)
+        self.upgrade_worker.completed.connect(self.upgrade_finished)
+        self.set_upgrade_busy(True);self.upgrade_worker.start()
+
+    def toggle_upgrade_details(self):
+        shown=not self.upgrade_log.isVisible()
+        self.upgrade_log.setVisible(shown)
+        self.upgrade_toggle_btn.setText('Ayrıntıları gizle' if shown else 'Ayrıntıları göster')
+
+    def on_upgrade_progress(self, index, total, pid):
+        self._upgrade_current=index
+        self._upgrade_stage_percent=0
+        self.upgrade_label.setText(f'{index}/{total}: {pid}')
+        self.upgrade_stage_label.setText('Aranıyor · aşama tahmini')
+        self.upgrade_progress.setValue(round(100*(index-1)/total))
+
+    def on_upgrade_output(self, line):
+        stage=upgrade_stage(line)
+        if not stage:return
+        name,percentage=stage
+        self.upgrade_stage_label.setText(name+' · aşama tahmini' if percentage is not None and percentage<100 else name)
+        if percentage is not None:
+            self._upgrade_stage_percent=max(self._upgrade_stage_percent,percentage)
+            total=max(1,getattr(self,'_upgrade_total',1))
+            current=max(1,getattr(self,'_upgrade_current',1))
+            self.upgrade_progress.setValue(round(100*((current-1)+self._upgrade_stage_percent/100)/total))
+
+    def cancel_upgrade(self):
+        if self.upgrade_worker and self.upgrade_worker.isRunning():self.upgrade_worker.cancel();self.upgrade_label.setText('Durdurma isteği gönderildi…')
+
+    def upgrade_finished(self,ok,failed,aborted):
+        clear_owned_downloads(USER_DIR / 'temp-downloads')
+        self.upgrade_cancel_btn.setEnabled(False)
+        if not aborted and not failed:self.upgrade_progress.setValue(100)
+        self.upgrade_label.setText(f'{"Durduruldu" if aborted else "Tamamlandı"}: {ok} başarılı, {failed} başarısız')
+        self.upgrade_log.append(f'\nSONUÇ: {ok} başarılı, {failed} başarısız')
+        self.upgrade_stage_label.setText('Durduruldu' if aborted else ('Tamamlandı' if not failed else 'Bazı paketler başarısız'))
+        USER_DIR.mkdir(parents=True,exist_ok=True)
+        with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
+            fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'type':'upgrade','success':ok,'failure':failed,'cancelled':aborted,'packages':self.upgrade_worker.ids},ensure_ascii=False)+'\n')
+        self.set_upgrade_busy(False)
+        self.refresh_dashboard()
+        self.upgrade_status.setText('Güncelleme tamamlandı; güncelleme listesi yeniden taranıyor…')
+        self.scan_updates()
+
+    def placeholder_table(self,cols):
+        w=QTableWidget(0,len(cols));w.setHorizontalHeaderLabels(cols);w.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);w.setMinimumHeight(310);return w
+    def profiles(self,l):
+        self.title(l,'Kurulum Profilleri','Programları ve klasör tercihlerini kaydet; yeni Windows kurulumunda yeniden kullan.')
+        row=hbox()
+        for txt,callback,primary in [
+            ('＋ Yeni profil',self.new_profile,True),('Düzenle',self.edit_profile,False),
+            ('Klasör ekle',self.add_profile_folder,False),('Sil',self.delete_profile,False),
+            ('Yüklüleri tara',self.scan_installed,False),('İçe aktar',self.import_profile,False),
+            ('Dışa aktar',self.export_profile,False),('Kurulum listesine aktar',self.apply_profile,False)]:
+            row.addWidget(button(txt,callback,primary))
+        l.addLayout(row)
+        self.profile_table=self.placeholder_table(['Profil','Paket','Klasör','Dosya'])
+        self.profile_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.profile_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.profile_table.itemSelectionChanged.connect(self.update_profile_note)
+        self.profile_table.setMinimumHeight(240)
+        l.addWidget(self.profile_table)
+        self.profile_note=label('Kayıtlı profiller listeleniyor…',11,muted=True);l.addWidget(self.profile_note)
+        l.addWidget(label('Profil yalnızca paket kimlikleri ve klasör YOLLARINI içerir; dosyalar, şifreler ve oturumlar kaydedilmez. Kurulum ancak ayrıca onaylanır.',10,muted=True))
+        self.reload_profiles()
+
+    def reload_profiles(self, selected_path=None):
+        self.profile_records=list_profiles()
+        table=self.profile_table
+        table.blockSignals(True);table.setRowCount(len(self.profile_records))
+        selection=0
+        for i,(path,info) in enumerate(self.profile_records):
+            for j,value in enumerate([info['name'],str(len(info['packages'])),str(len(info['folders'])),path.name]):
+                table.setItem(i,j,QTableWidgetItem(value))
+            if selected_path is not None and path==selected_path:selection=i
+        if self.profile_records:table.selectRow(selection)
+        table.blockSignals(False)
+        self.update_profile_note()
+
+    def chosen_profile(self):
+        row=self.profile_table.currentRow()
+        if row<0 or row>=len(self.profile_records):
+            QMessageBox.information(self,'Profil seçimi','Önce listeden bir profil seç.')
+            return None
+        return self.profile_records[row]
+
+    def update_profile_note(self):
+        row=self.profile_table.currentRow()
+        if 0<=row<len(self.profile_records):
+            path,info=self.profile_records[row]
+            self.profile_note.setText(f"{info['name']} • {len(info['packages'])} program • {len(info['folders'])} klasör tercihi")
+        else:self.profile_note.setText('Henüz kayıtlı profil yok. Yeni profil oluşturabilirsin.')
+
+    def new_profile(self):
+        name,ok=QInputDialog.getText(self,'Yeni profil','Profil adı:')
+        if not ok or not name.strip():return
+        try:
+            path=USER_DIR/'profiles'/('profile-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json')
+            ids=sorted(self.selected | getattr(self,'extra_packages',set()))
+            write_profile(path,{'name':name.strip()[:100],'packages':ids,'folders':[]})
+            save_event('profile','Oluşturuldu',str(path));self.reload_profiles(path)
+        except (OSError,ValueError) as exc:QMessageBox.warning(self,'Profil',str(exc))
+
+    def edit_profile(self):
+        chosen=self.chosen_profile()
+        if not chosen:return
+        path,info=chosen
+        name,ok=QInputDialog.getText(self,'Profil adını değiştir','Profil adı:',text=info['name'])
+        if not ok:return
+        if not name.strip():QMessageBox.warning(self,'Profil','Profil adı boş olamaz.');return
+        package_text,ok=QInputDialog.getMultiLineText(self,'Paketleri düzenle','Paket kimlikleri (her satıra bir tane):', '\n'.join(info['packages']))
+        if not ok:return
+        packages=[x.strip() for x in package_text.splitlines() if x.strip()]
+        try:
+            write_profile(path,{'name':name.strip(),'packages':packages,'folders':info['folders']})
+            save_event('profile','Düzenlendi',str(path));self.reload_profiles(path)
+        except (OSError,ValueError) as exc:QMessageBox.warning(self,'Profil',str(exc))
+
+    def add_profile_folder(self):
+        chosen=self.chosen_profile()
+        if not chosen:return
+        path,info=chosen
+        folder=QFileDialog.getExistingDirectory(self,'Profilde saklanacak klasörü seç',str(Path.home()))
+        if not folder:return
+        try:
+            write_profile(path,{**info,'folders':info['folders']+[folder]})
+            save_event('profile','Klasör tercihi eklendi',str(path));self.reload_profiles(path)
+        except (OSError,ValueError) as exc:QMessageBox.warning(self,'Profil',str(exc))
+
+    def delete_profile(self):
+        chosen=self.chosen_profile()
+        if not chosen:return
+        path,info=chosen
+        if QMessageBox.question(self,'Profil silinsin mi?',f"'{info['name']}' profili silinsin mi?\nBilgisayarındaki programlar ve dosyalar silinmeyecek.",QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        try:
+            path.unlink();save_event('profile','Silindi',str(path));self.reload_profiles()
+        except OSError as exc:QMessageBox.warning(self,'Profil',str(exc))
+
+    def apply_profile(self):
+        chosen=self.chosen_profile()
+        if not chosen:return
+        _,info=chosen
+        known={p[2] for p in CATALOG}
+        self.selected=set(info['packages']) & known
+        self.extra_packages=set(info['packages'])-known
+        self.switch(1);self.refresh_catalog()
+        QMessageBox.information(self,'Kurulum listesi',f"{len(info['packages'])} paket kurulum seçimine aktarıldı. Hiçbir program kurulmadı; kurulum için Program Kurucu'da ayrıca onay vermelisin.")
+
+    def scan_installed(self):
+        if sys.platform != 'win32':
+            QMessageBox.information(self, 'Tarama', 'Yüklü programlar yalnızca Windows üzerinde taranabilir.')
+            return
+        if getattr(self, 'inventory_worker', None) and self.inventory_worker.isRunning():
+            return
+        self.profile_note.setText('Yüklü programlar arka planda taranıyor…')
+        self.inventory_worker = InventoryWorker()
+        self.inventory_worker.completed.connect(self.inventory_complete)
+        self.inventory_worker.start()
+
+    def inventory_complete(self, ids, error):
+        if error:
+            self.profile_note.setText('Tarama başarısız: ' + error[:180])
+            QMessageBox.warning(self, 'Winget taraması', error)
+            return
+        self.detected_ids = ids
+        known = {p[2] for p in CATALOG}
+        self.selected = set(ids) & known
+        self.extra_packages = set(ids) - known
+        self.profile_note.setText(f'{len(ids)} program bulundu; {len(self.extra_packages)} tanesi katalog dışında.')
+        QMessageBox.information(self, 'Envanter', f'Winget tarafından {len(ids)} paket tanındı. Tam liste profil olarak dışa aktarılabilir.')
+        self.refresh_catalog()
+
+    def export_profile(self):
+        chosen=self.chosen_profile()
+        if not chosen:return
+        _,info=chosen
+        dest,_=QFileDialog.getSaveFileName(self,'Profil dışa aktar',str(Path.home()/'RunDows-profil.json'),'JSON (*.json)')
+        if not dest:return
+        try:
+            target=Path(dest)
+            if target.exists() and QMessageBox.question(self,'Dosya mevcut','Dosyanın üzerine yazılsın mı?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+            write_profile(target,info)
+            save_event('profile','Dışa aktarıldı',str(target))
+            QMessageBox.information(self,'Profil',f"{len(info['packages'])} paket içeren profil dışa aktarıldı.")
+        except (OSError,ValueError) as exc:QMessageBox.warning(self,'Profil',str(exc))
+
+    def import_profile(self):
+        path,_=QFileDialog.getOpenFileName(self,'Profil seç',str(Path.home()),'JSON (*.json)')
+        if not path:return
+        try:
+            data=read_profile(Path(path))
+            target=USER_DIR/'profiles'/('import-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json')
+            write_profile(target,data)
+            save_event('profile','İçe aktarıldı',path);self.reload_profiles(target)
+            QMessageBox.information(self,'Profil',f"'{data['name']}' içe aktarıldı. Kurulum yapılmadı. 'Kurulum listesine aktar' ile hazırlayabilirsin.")
+        except (OSError,ValueError,TypeError) as exc:QMessageBox.warning(self,'Geçersiz profil',str(exc))
+    def files(self,l):
+        self.title(l,'Dosya ve Ayarlar','Yedek arşivlerini görüntüle, doğrula ve güvenli biçimde geri yükle.')
+        self.grid(l,[self.tile('Yedekleme','Seçtiğin klasörleri ZIP olarak sakla'),self.tile('Arşiv inceleme','Yedeği açmadan dosya ve boyutları gör'),self.tile('SHA-256','Arşiv parmak izini doğrula'),self.tile('Geri yükleme','Mevcut dosyaların üzerine yazma')])
+        row=hbox()
+        row.addWidget(button('Klasör yedeği oluştur',self.backup_files,True))
+        row.addWidget(button('Yedekleri listele',self.list_backup_files))
+        row.addWidget(button('Yedeği incele',self.preview_backup))
+        row.addWidget(button('Yedekten geri yükle',self.restore_files))
+        row.addStretch();l.addLayout(row)
+        l.addWidget(label('Arşivdeki tüm yollar önceden denetlenir. Mevcut dosyaların üzerine yazılmaz. Yalnızca seçtiğin kaynak ve hedefler kullanılır.',10,muted=True))
+
+    def list_backup_files(self):
+        folder=QFileDialog.getExistingDirectory(self,'Yedek arşivlerinin bulunduğu klasör',str(Path.home()))
+        if not folder:return
+        items=list_backups(folder)
+        if not items:
+            QMessageBox.information(self,'Yedekler','Bu klasörde ZIP yedeği bulunamadı.');return
+        dialog=QDialog(self);dialog.setWindowTitle('Bulunan ZIP yedekleri');dialog.resize(720,420)
+        layout=QVBoxLayout(dialog)
+        table=QTableWidget(len(items),3)
+        table.setHorizontalHeaderLabels(['Dosya','Boyut','Konum'])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for i,item in enumerate(items):
+            for j,value in enumerate((item.name, f'{item.stat().st_size/1024/1024:.2f} MB', str(item.parent))):
+                cell=QTableWidgetItem(value);cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable);table.setItem(i,j,cell)
+        layout.addWidget(table)
+        def inspect_selected():
+            index=table.currentRow()
+            if index<0:QMessageBox.information(dialog,'Seçim','Önce bir yedek seç.');return
+            dialog.accept();self.show_backup_preview(items[index])
+        layout.addWidget(button('Seçili yedeği incele',inspect_selected,True))
+        dialog.exec()
+
+    def show_backup_preview(self,archive):
+        try:data=inspect_backup(Path(archive))
+        except (OSError,ValueError,zipfile.BadZipFile) as exc:
+            QMessageBox.warning(self,'Geçersiz yedek',str(exc));return
+        dialog=QDialog(self);dialog.setWindowTitle('Yedek Önizleme — '+Path(archive).name);dialog.resize(760,520)
+        layout=QVBoxLayout(dialog)
+        layout.addWidget(label(f"{data['count']} dosya · {data['bytes']/1024/1024:.2f} MB · SHA-256: {data['sha256']}",10))
+        table=QTableWidget(len(data['files']),2)
+        table.setHorizontalHeaderLabels(['Arşiv içindeki yol','Boyut (KB)'])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for i,item in enumerate(data['files']):
+            for j,value in enumerate((item['path'],f"{item['size']/1024:.1f}")):
+                cell=QTableWidgetItem(value);cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable);table.setItem(i,j,cell)
+        layout.addWidget(table)
+        layout.addWidget(button('Kapat',dialog.accept))
+        dialog.exec()
+
+    def preview_backup(self):
+        source,_=QFileDialog.getOpenFileName(self,'İncelenecek ZIP yedeği',str(Path.home()),'ZIP (*.zip)')
+        if source:self.show_backup_preview(Path(source))
+
+    def start_task(self, heading, operation, args, event_type, event_text, success_text, result_callback=None):
+        if getattr(self, '_active_task', None) and self._active_task.isRunning():
+            QMessageBox.information(self, 'RunDows', 'Başka bir sistem işlemi devam ediyor.')
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(heading)
+        dialog.setMinimumWidth(410)
+        layout = QVBoxLayout(dialog)
+        message = label('İşlem devam ediyor. Büyük dosyalarda biraz sürebilir.', 11)
+        layout.addWidget(message)
+        indicator = QProgressBar()
+        indicator.setRange(0, 0)  # Indeterminate: underlying tools do not supply progress.
+        layout.addWidget(indicator)
+        dialog.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
+        self._active_task = TaskWorker(operation, *args)
+        self._task_dialog = dialog
+        worker = self._active_task
+        def completed(result):
+            indicator.setRange(0, 1); indicator.setValue(1)
+            save_event(event_type, event_text, f'{args[-1] if args else heading} • {str(result)[:160]}'[:400])
+            dialog.accept()
+            if result_callback: result_callback(result)
+            else: QMessageBox.information(self, heading, success_text(result))
+        def failed(message):
+            dialog.reject()
+            save_event(event_type, 'Başarısız', message[:300])
+            QMessageBox.warning(self, heading + ' başarısız', message)
+        worker.succeeded.connect(completed)
+        worker.failed.connect(failed)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+        dialog.open()  # Non-blocking dialog keeps event loop responsive.
+
+    def backup_files(self):
+        source=QFileDialog.getExistingDirectory(self,'Yedeklenecek klasör',str(Path.home()))
+        if not source:return
+        target,_=QFileDialog.getSaveFileName(self,'Yedeği kaydet',str(Path.home()/'RunDows-yedek.zip'),'ZIP (*.zip)')
+        if not target:return
+        if QMessageBox.question(self,'Yedeklemeyi onayla',f'{source}\n\nHedef: {target}\n\nDosya içerikleri ZIP arşivine kopyalanacak. Devam edilsin mi?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.start_task('Klasör yedeği',safe_backup,(Path(source),Path(target)),'backup','Başarılı',lambda count:f'{count} dosya ZIP arşivine kaydedildi.')
+    def restore_files(self):
+        source,_=QFileDialog.getOpenFileName(self,'RunDows ZIP yedeği seç',str(Path.home()),'ZIP (*.zip)')
+        if not source:return
+        dest=QFileDialog.getExistingDirectory(self,'Geri yükleme hedefi (yeni/boş klasör önerilir)',str(Path.home()))
+        if not dest:return
+        try:details=inspect_backup(Path(source),Path(dest))
+        except (OSError,ValueError,zipfile.BadZipFile) as exc:
+            QMessageBox.warning(self,'Yedek doğrulanamadı',str(exc));return
+        question=f"{details['count']} dosya ({details['bytes']/1024/1024:.2f} MB)\nKaynak: {source}\nHedef: {dest}\n\nMevcut dosyaların üzerine yazılmayacak. Devam edilsin mi?"
+        if QMessageBox.question(self,'Geri yüklemeyi onayla',question,QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        self.start_task('Dosya geri yükleme',restore_backup,(Path(source),Path(dest)),'restore','Başarılı',lambda count:f'{count} dosya geri yüklendi.')
+    def drivers(self,l):
+        self.title(l,'Sürücü Merkezi','Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.')
+        self.grid(l,[
+            self.tile('Donanım taraması','Bağlı ve sorunlu aygıtları listele',self.scan_devices),
+            self.tile('Aygıt ayrıntıları','Listeden aygıt seç; bilgileri aşağıda gör',self.focus_device_details),
+            self.tile('Sürücü yedeği','Üçüncü taraf sürücü paketlerini dışa aktar',self.backup_drivers),
+            self.tile('Güvenli inceleme','Yerel INF dosyalarını denetle',self.review_driver_backup),
+        ])
+        row=hbox();self.devices_scan_btn=button('Donanımı tara / yenile',self.scan_devices,True);row.addWidget(self.devices_scan_btn)
+        row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
+        l.addWidget(label('Donanım ve Aygıtlar',17,True))
+        filters=hbox();self.device_search=QLineEdit();self.device_search.setPlaceholderText('Aygıt adı, üretici veya donanım kimliği ara...');self.device_search.textChanged.connect(self.render_devices);filters.addWidget(self.device_search,1)
+        self.device_problem_filter=QCheckBox('Yalnızca sorunlu aygıtlar');self.device_problem_filter.toggled.connect(self.render_devices);filters.addWidget(self.device_problem_filter);l.addLayout(filters)
+        self.device_summary=label('Henüz tarama yapılmadı. “Donanımı tara / yenile” düğmesini kullan.',11,muted=True);l.addWidget(self.device_summary)
+        self.device_table=QTableWidget(0,5);self.device_table.setHorizontalHeaderLabels(['Aygıt','Aygıt türü','Üretici','Durum','Windows sınıfı'])
+        self.device_table.verticalHeader().hide();self.device_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.device_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.device_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        self.device_table.setColumnWidth(1,175);self.device_table.setColumnWidth(2,155);self.device_table.setColumnWidth(3,100);self.device_table.setColumnWidth(4,110)
+        self.device_table.setMinimumHeight(280);self.device_table.itemSelectionChanged.connect(self.show_device_details);l.addWidget(self.device_table)
+        self.device_details=QTextEdit();self.device_details.setReadOnly(True);self.device_details.setPlaceholderText('Aygıt seçildiğinde bilgileri burada gösterilir.');self.device_details.setMaximumHeight(135);l.addWidget(self.device_details)
+        acts=hbox();acts.addWidget(button('Seçili aygıtı Catalog’da ara',self.open_selected_device_catalog));acts.addWidget(button('Üretici desteği',self.open_selected_device_support));acts.addStretch();l.addLayout(acts)
+        self.device_records=[];self.visible_device_records=[];self.devices_worker=None
+
+        l.addWidget(label('Sürücü Paketleri',17,True))
+        self.driver_packages_summary=label('Paketleri görüntülemek için “Sürücü paketlerini listele” düğmesini kullan.',11,muted=True);l.addWidget(self.driver_packages_summary)
+        self.driver_packages_table=QTableWidget(0,4)
+        self.driver_packages_table.setHorizontalHeaderLabels(['Yayımlanan INF','Özgün INF','Sağlayıcı','Sınıf'])
+        self.driver_packages_table.verticalHeader().hide()
+        self.driver_packages_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.driver_packages_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        self.driver_packages_table.horizontalHeader().setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch)
+        self.driver_packages_table.setMinimumHeight(210);l.addWidget(self.driver_packages_table)
+        self.driver_packages_output=QTextEdit();self.driver_packages_output.setReadOnly(True)
+        self.driver_packages_output.setPlaceholderText('Sürücü paketlerinin ham çıktısı burada gösterilir.')
+        self.driver_packages_output.setMaximumHeight(120);l.addWidget(self.driver_packages_output)
+        l.addWidget(label('Yerel Sürücü Yedeği • INF İnceleme',17,True))
+        self.driver_backup_summary=label('“Yedekleri incele / geri yükle” ile bir klasör seç.',11,muted=True);l.addWidget(self.driver_backup_summary)
+        self.driver_backup_table=QTableWidget(0,3);self.driver_backup_table.setHorizontalHeaderLabels(['INF dosyası','Boyut','Donanım kimlikleri'])
+        self.driver_backup_table.verticalHeader().hide()
+        self.driver_backup_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.driver_backup_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.driver_backup_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        self.driver_backup_table.setMinimumHeight(170);l.addWidget(self.driver_backup_table)
+        self.driver_backup_info=QTextEdit();self.driver_backup_info.setReadOnly(True);self.driver_backup_info.setMaximumHeight(110);l.addWidget(self.driver_backup_info)
+        self.driver_backup_table.itemSelectionChanged.connect(self.update_driver_backup_info)
+        backup_actions=hbox();backup_actions.addWidget(button('Seçili INF uyumluluğunu denetle / yükle',self.restore_selected_driver_backup,True));backup_actions.addStretch();l.addLayout(backup_actions)
+        self.driver_backup_records=[];self.driver_backup_root=None
+
+    def focus_device_details(self):
+        self.device_search.setFocus()
+        self.device_summary.setText('Aygıt listesinde bir satır seç; ayrıntılar hemen altında gösterilir.')
+
+    def run_driver_inline(self, heading, operation, args, on_success):
+        if getattr(self,'_driver_inline_task',None) and self._driver_inline_task.isRunning():
+            self.driver_packages_summary.setText('Bir sürücü işlemi hâlâ devam ediyor.');return
+        self.driver_packages_summary.setText(heading+' devam ediyor…')
+        worker=TaskWorker(operation,*args)
+        self._driver_inline_task=worker
+        def completed(result):
+            save_event('drivers','Tamamlandı',heading)
+            self.driver_packages_summary.setText(heading+' tamamlandı.')
+            on_success(result)
+        def failed(message):
+            self.driver_packages_summary.setText(heading+' başarısız: '+message[:240])
+        worker.succeeded.connect(completed);worker.failed.connect(failed);worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def scan_devices(self):
+        if self.devices_worker and self.devices_worker.isRunning():
+            self.device_summary.setText('Donanım taraması devam ediyor…');return
+        self.devices_scan_btn.setEnabled(False)
+        self.device_summary.setText('Windows aygıtları arka planda yeniden taranıyor…')
+        worker=TaskWorker(device_inventory)
+        self.devices_worker=worker
+        def completed(items):
+            self.device_records=items
+            self.render_devices()
+            save_event('devices','Tarandı',f'{len(items)} aygıt incelendi.')
+        def failed(message):
+            self.device_summary.setText('Aygıt taraması başarısız: '+message[:250])
+            QMessageBox.warning(self,'Donanım taraması başarısız',message)
+        def finished():
+            self.devices_scan_btn.setEnabled(True)
+            worker.deleteLater()
+        worker.succeeded.connect(completed);worker.failed.connect(failed);worker.finished.connect(finished)
+        worker.start()
+
+    def render_devices(self,*_):
+        query=self.device_search.text().casefold().strip();only=self.device_problem_filter.isChecked()
+        self.visible_device_records=[d for d in self.device_records if (not only or d.get('problem')) and (not query or query in ' '.join(str(v) for v in d.values()).casefold())]
+        table=self.device_table;table.setRowCount(len(self.visible_device_records))
+        for i,d in enumerate(self.visible_device_records):
+            for j,value in enumerate((d.get('name',''),device_type_label(d),d.get('manufacturer','—'),'Sorunlu' if d.get('problem') else d.get('status','Bilinmiyor'),d.get('class_name','—'))):
+                table.setItem(i,j,QTableWidgetItem(str(value)))
+        errors=sum(bool(d.get('problem')) for d in self.device_records)
+        self.device_summary.setText(f'{len(self.visible_device_records)} aygıt gösteriliyor · {errors} sorunlu · Toplam {len(self.device_records)}')
+        self.device_details.clear()
+
+    def selected_device(self):
+        row=self.device_table.currentRow()
+        if 0<=row<len(self.visible_device_records):return self.visible_device_records[row]
+        QMessageBox.information(self,'Aygıt seç','Önce listeden bir aygıt seçin.');return None
+
+    def show_device_details(self):
+        row=self.device_table.currentRow()
+        if not 0<=row<len(self.visible_device_records):return
+        d=self.visible_device_records[row]
+        labels={'name':'Aygıt','instance_id':'Aygıt örnek kimliği','hardware_ids':'Donanım kimlikleri','manufacturer':'Üretici','class_name':'Sınıf','status':'Durum','problem':'Sorun','driver':'Sürücü','driver_version':'Sürüm','driver_date':'Tarih'}
+        self.device_details.setPlainText('Aygıt türü: '+device_type_label(d)+'\n'+'\n'.join(f'{title}: {d[key]}' for key,title in labels.items() if d.get(key)))
+
+    def open_selected_device_catalog(self):
+        device=self.selected_device()
+        if device is None:return
+        url=catalog_search_url(device)
+        if url:QDesktopServices.openUrl(QUrl(url))
+        else:QMessageBox.information(self,'Donanım kimliği gerekli','Bu aygıt için uygun VEN/DEV veya VID/PID kimliği bulunamadı.')
+
+    def open_selected_device_support(self):
+        device=self.selected_device()
+        if device is None:return
+        support=manufacturer_support(device)
+        if support:QDesktopServices.openUrl(QUrl(support[1]))
+        else:QMessageBox.information(self,'Üretici doğrulanamadı','Üretici için doğrulanmış destek adresi bulunamadı.')
+    def open_windows_update(self):
+        if sys.platform!='win32':
+            QMessageBox.information(self,'Windows gerekli','Windows Update bağlantısı yalnızca Windows üzerinde açılabilir.');return
+        QDesktopServices.openUrl(QUrl(WINDOWS_UPDATE_URI))
+    def open_driver_catalog(self):
+        QDesktopServices.openUrl(QUrl('https://www.catalog.update.microsoft.com/'))
+    def inspect_drivers(self):
+        self.driver_packages_table.setRowCount(0)
+        self.driver_packages_output.clear()
+        def display(data):
+            self.driver_packages_output.setPlainText(data)
+            entries=parse_driver_package_output(data)
+            self.driver_packages_table.setRowCount(len(entries))
+            for index, entry in enumerate(entries):
+                for col, key in enumerate(('published','original','provider','class')):
+                    self.driver_packages_table.setItem(index,col,QTableWidgetItem(entry.get(key,'—')))
+            self.driver_packages_summary.setText(
+                f'{len(entries)} sürücü paketi listelendi.' if entries else
+                'PnPUtil çıktı verdi fakat paket tablosu ayrıştırılamadı; ham çıktıyı inceleyebilirsin.')
+        self.run_driver_inline('Sürücü paketleri taraması',driver_inventory,(),display)
+
+    def backup_drivers(self):
+        dest=QFileDialog.getExistingDirectory(self,'Sürücü yedek klasörü',str(Path.home()))
+        if not dest:return
+        if QMessageBox.question(self,'Sürücü yedeği',f'PnPUtil üçüncü taraf sürücü paketlerini buraya kopyalayacak:\n{dest}\n\nYönetici izni gerekebilir. Devam edilsin mi?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+        def done(output):
+            self.driver_packages_output.setPlainText(str(output))
+            self.driver_packages_summary.setText('Sürücü yedeği tamamlandı: '+dest)
+        self.run_driver_inline('Sürücü yedeği',export_drivers,(Path(dest),),done)
+
+    def review_driver_backup(self):
+        folder=QFileDialog.getExistingDirectory(self,'Sürücü yedeği klasörünü seç',str(Path.home()))
+        if not folder:return
+        root=Path(folder)
+        try:records=[inspect_inf(p,root) for p in list_backup_infs(root)]
+        except (OSError,ValueError) as exc:
+            self.driver_backup_summary.setText('Yedek incelenemedi: '+str(exc));return
+        self.driver_backup_root=root;self.driver_backup_records=records
+        table=self.driver_backup_table;table.setRowCount(len(records))
+        for i,entry in enumerate(records):
+            for j,value in enumerate((entry['relative'],f"{entry['size']//1024} KB",', '.join(entry['hardware_ids'][:2]) or 'Tanımlanamıyor')):
+                table.setItem(i,j,QTableWidgetItem(str(value)))
+        self.driver_backup_summary.setText(f'{len(records)} INF paketi • {folder}')
+        self.driver_backup_info.setPlainText('Detayları görmek için bir INF dosyası seçin.')
+
+    def selected_driver_backup(self):
+        row=self.driver_backup_table.currentRow()
+        if 0<=row<len(self.driver_backup_records):return self.driver_backup_records[row]
+        return None
+
+    def update_driver_backup_info(self):
+        record=self.selected_driver_backup()
+        if not record:
+            self.driver_backup_info.clear();return
+        self.driver_backup_info.setPlainText('Dosya: '+record['relative']+'\nDonanım kimlikleri: '+(', '.join(record['hardware_ids']) or 'Yok')+'\n'+signature_status(Path(record['path'])))
+
+    def restore_selected_driver_backup(self):
+        record=self.selected_driver_backup()
+        if not record:
+            self.driver_backup_summary.setText('Önce listeden bir INF dosyası seçin.');return
+        if not record['hardware_ids']:
+            self.driver_backup_summary.setText('Bu INF dosyasında tanınan donanım kimliği bulunamadı.');return
+        root=self.driver_backup_root
+        def got_devices(devices):
+            matches=match_connected_hardware(record['hardware_ids'],devices)
+            if not matches:
+                self.driver_backup_summary.setText('Seçilen INF için bağlı aygıtlarla eşleşen donanım kimliği bulunamadı.');return
+            question=('Seçilen yerel INF: '+record['relative']+'\n\nEşleşen cihazlar:\n'+'\n'.join(matches[:10])+'\n\n'
+                      'PnPUtil sürücü imzasını ve geçerliliğini denetler. Sürücü değişikliği donanımı etkileyebilir.\n'
+                      'Önceden sistem geri yükleme noktası oluşturmanız önerilir. Kurulsun mu?')
+            if QMessageBox.question(self,'Sürücü kurulumunu onayla',question,QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
+            def installed(result):
+                self.driver_backup_summary.setText('Sürücü işlemi tamamlandı; ayrıntılar paket çıktısında.')
+                self.driver_packages_output.setPlainText(str(result))
+            self.run_driver_inline('Onaylı sürücü kurulumu',install_matched_inf,(Path(record['path']),root,matches,devices),installed)
+        self.run_driver_inline('Donanım uygunluk kontrolü',device_inventory,(),got_devices)
+
+    def tools(self,l):
+        self.title(l,'Sistem Araçları','Windows yönetim sayfalarına güvenli erişim ve salt okunur sistem raporları.')
+        self.grid(l,[
+            self.tile('Başlangıç uygulamaları','Oturum açılışında başlayan uygulamalar'),
+            self.tile('Depolama analizi','Disk alanı ve depolama ayarları'),
+            self.tile('Windows Update','Windows güncelleme ayarlarını aç'),
+            self.tile('Sistem raporu','Donanım ve sistem bilgilerini dışa aktar')
+        ])
+        actions=hbox(8)
+        for text,uri in [('Başlangıç','ms-settings:startupapps'),('Depolama','ms-settings:storagesense'),('Windows Update','ms-settings:windowsupdate'),('Windows hakkında','ms-settings:about')]:
+            actions.addWidget(button(text,lambda _checked=False,u=uri:self.open_windows_uri(u)))
+        actions.addStretch();l.addLayout(actions)
+        row=hbox();row.addWidget(button('Sistem raporunu önizle',self.preview_report));row.addWidget(button('JSON raporu kaydet',self.report,True));row.addStretch();l.addLayout(row)
+    def open_windows_uri(self,uri):
+        allowed={'ms-settings:startupapps','ms-settings:storagesense','ms-settings:windowsupdate','ms-settings:about'}
+        if uri not in allowed:
+            QMessageBox.warning(self,'Bağlantı','Bilinmeyen Windows ayar bağlantısı.');return
+        if sys.platform!='win32':
+            QMessageBox.information(self,'Windows','Bu bağlantı yalnızca Windows üzerinde açılabilir.');return
+        try:os.startfile(uri)
+        except OSError as exc:QMessageBox.warning(self,'Windows',str(exc))
+    def preview_report(self):
+        try:QMessageBox.information(self,'Sistem raporu',json.dumps(system_report(),ensure_ascii=False,indent=2)[:12000])
+        except Exception as exc:QMessageBox.warning(self,'Sistem raporu',str(exc))
+    def report(self):
+        dest,_=QFileDialog.getSaveFileName(self,'Sistem raporu',str(Path.home()/'RunDows-sistem.json'),'JSON (*.json)')
+        if not dest:return
+        try:
+            Path(dest).write_text(json.dumps(system_report(),ensure_ascii=False,indent=2),encoding='utf-8')
+            save_event('report','Kaydedildi',dest)
+            QMessageBox.information(self,'Rapor',dest)
+        except OSError as exc:QMessageBox.warning(self,'Rapor',str(exc))
+    def wizard(self,l):
+        self.title(l, 'Windows Kurulum Asistanı', 'Kurulumun her adımını ilgili menüden tamamla ve ilerlemeni kaydet.')
+        self.wizard_steps = [
+            ('Sistem kontrolü', 6, 'Sistem raporunu incele; boş disk alanı ve Windows sürümünü doğrula.'),
+            ('Kurulum profili', 3, 'Mevcut profili içe aktar veya bir kurulum profili oluştur.'),
+            ('Program kurulumu', 1, 'Profildeki uygulamaları incele ve yalnızca istediklerini kur.'),
+            ('Güncellemeler', 2, 'Uygun programları tara ve seçtiğin güncellemeleri onayla.'),
+            ('Dosya ve ayarlar', 4, 'Arşiv içeriğini önizle; geri yüklemeden önce dosyaları kontrol et.'),
+            ('Sürücü kontrolü', 5, 'Donanımı tara, eksikleri incele, uyumlu sürücüleri doğrula.'),
+            ('Windows ayarları', 6, 'Depolama ve başlangıç uygulamaları tercihlerini gözden geçir.'),
+            ('Sonuç ve işlem geçmişi', 8, 'İşlem geçmişini kontrol et; tamamlanmayan işleri not al.'),
+        ]
+        self.wizard_checks=[]
+        top=hbox(10)
+        self.wizard_summary=label('',11,muted=True)
+        top.addWidget(self.wizard_summary,1)
+        top.addWidget(button('İlerlemeyi sıfırla',self.reset_wizard_state))
+        l.addLayout(top)
+        self.wizard_progress=QProgressBar()
+        self.wizard_progress.setRange(0,len(self.wizard_steps))
+        self.wizard_progress.setTextVisible(True)
+        l.addWidget(self.wizard_progress)
+        done=self.load_wizard_state()
+        for k,(name,page,description) in enumerate(self.wizard_steps):
+            row=hbox(12)
+            check=QCheckBox()
+            check.setChecked(k in done)
+            check.setAccessibleName(f'{name} tamamlandı')
+            check.setToolTip('İlgili işlemleri doğruladıktan sonra işaretle')
+            check.toggled.connect(lambda _checked: self.save_wizard_state())
+            self.wizard_checks.append(check)
+            row.addWidget(check)
+            details=vbox(3)
+            details.addWidget(label(f'{k+1:02d}  {name}',13,True))
+            details.addWidget(label(description,10,muted=True))
+            row.addLayout(details,1)
+            row.addWidget(button('Bölüme git  →',lambda _=False,n=page:self.switch(n)))
+            l.addWidget(panel(row))
+        self.wizard_next=button('Sıradaki adıma git  →',self.go_to_next_wizard_step,True)
+        l.addWidget(self.wizard_next)
+        l.addWidget(label('Adımlar yalnızca sen işaretlediğinde tamamlanır. Asistan otomatik kurulum veya sürücü değişikliği başlatmaz.',10,muted=True))
+        self.update_wizard_progress()
+
+    def load_wizard_state(self):
+        try:
+            state=json.loads((USER_DIR/'wizard-state.json').read_text(encoding='utf-8'))
+            if not isinstance(state,dict) or not isinstance(state.get('completed'),list):return set()
+            return {n for n in state['completed'] if type(n) is int and 0<=n<8}
+        except (OSError,ValueError,TypeError):return set()
+
+    def update_wizard_progress(self):
+        completed=[i for i,check in enumerate(self.wizard_checks) if check.isChecked()]
+        self.wizard_progress.setValue(len(completed))
+        self.wizard_summary.setText(f'{len(completed)}/{len(self.wizard_steps)} adım tamamlandı')
+        self.wizard_next.setText('Tüm adımlar işaretlendi ✓' if len(completed)==len(self.wizard_steps) else 'Sıradaki adıma git  →')
+        self.wizard_next.setEnabled(len(completed)<len(self.wizard_steps))
+        return completed
+
+    def go_to_next_wizard_step(self):
+        for i,check in enumerate(self.wizard_checks):
+            if not check.isChecked():
+                self.switch(self.wizard_steps[i][1]);return
+
+    def reset_wizard_state(self):
+        if QMessageBox.question(self,'Kurulum ilerlemesi','İşaretlenen tüm adımlar sıfırlansın mı?')!=QMessageBox.StandardButton.Yes:return
+        for check in self.wizard_checks:
+            check.blockSignals(True);check.setChecked(False);check.blockSignals(False)
+        self.save_wizard_state()
+        save_event('wizard','İlerleme sıfırlandı','Kurulum adımları')
+
+    def save_wizard_state(self):
+        completed=self.update_wizard_progress()
+        try:
+            USER_DIR.mkdir(parents=True,exist_ok=True)
+            target=USER_DIR/'wizard-state.json';tmp=target.with_suffix('.tmp')
+            tmp.write_text(json.dumps({'schema':1,'completed':completed},ensure_ascii=False),encoding='utf-8')
+            tmp.replace(target)
+        except OSError as exc:
+            self.statusBar().showMessage(f'Kurulum adımları kaydedilemedi: {exc}',7000)
+
+    def history(self,l):
+        self.title(l,'İşlem Geçmişi','İşlem kayıtlarını ara, filtrele ve CSV olarak dışa aktar.')
+        controls=hbox(9)
+        self.history_search=QLineEdit();self.history_search.setPlaceholderText('İşlem veya ayrıntıda ara…')
+        self.history_search.textChanged.connect(self.refresh_history)
+        controls.addWidget(self.history_search,2)
+        self.history_filter=QComboBox()
+        self.history_filter.addItems(['Tüm sonuçlar','Başarılı','Başarısız'])
+        self.history_filter.currentIndexChanged.connect(self.refresh_history)
+        controls.addWidget(self.history_filter,1);l.addLayout(controls)
+        self.history_table=self.placeholder_table(['Tarih','İşlem','Ayrıntı','Sonuç']);l.addWidget(self.history_table)
+        self.history_counter=label('',10,muted=True);l.addWidget(self.history_counter)
+        actions=hbox();actions.addWidget(button('Geçmişi yenile',self.refresh_history));actions.addWidget(button('Görünenleri CSV dışa aktar',self.export_history,True));actions.addStretch();l.addLayout(actions)
+        self.visible_history=[];self.refresh_history()
+    def refresh_history(self,*args):
+        if not hasattr(self,'history_table'):return
+        query=self.history_search.text().strip().casefold() if hasattr(self,'history_search') else ''
+        state=self.history_filter.currentIndex() if hasattr(self,'history_filter') else 0
+        from history_utils import filter_events
+        self.visible_history=filter_events(load_events(),query,state)
+        table=self.history_table;table.setRowCount(0)
+        for entry in self.visible_history:
+            n=table.rowCount();table.insertRow(n)
+            for j,value in enumerate([entry.get('date',''),entry.get('type',''),entry.get('detail',''),entry.get('status','')]):
+                table.setItem(n,j,QTableWidgetItem(str(value or '')))
+        if hasattr(self,'history_counter'):self.history_counter.setText(f'{len(self.visible_history)} kayıt gösteriliyor')
+    def export_history(self):
+        if not self.visible_history:
+            QMessageBox.information(self,'İşlem Geçmişi','Dışa aktarılacak kayıt yok.');return
+        dest,_=QFileDialog.getSaveFileName(self,'İşlem geçmişini dışa aktar',str(Path.home()/'RunDows-islem-gecmisi.csv'),'CSV (*.csv)')
+        if not dest:return
+        try:
+            from history_utils import export_events_csv
+            export_events_csv(Path(dest),self.visible_history)
+            QMessageBox.information(self,'Dışa aktarıldı',f'{len(self.visible_history)} kayıt kaydedildi.')
+        except OSError as exc:QMessageBox.warning(self,'Dışa aktarma hatası',str(exc))
+    def settings(self,l):
+        self.title(l,'Ayarlar','Görünüm ve kayıt alanı tercihleri.')
+        row=hbox(10);row.addWidget(label('Görünüm',13,True))
+        row.addWidget(button('Koyu / açık temayı değiştir',self.toggle_theme,True))
+        row.addStretch();l.addWidget(panel(row))
+        l.addWidget(label('Tema tercihi kaydedilir ve bir sonraki açılışta da korunur.',10,muted=True))
+        row=hbox(10);row.addWidget(button('Veri klasörünü aç',self.open_data_dir))
+        row.addWidget(button('İşlem geçmişini aç',lambda:self.switch(8)))
+        row.addStretch();l.addLayout(row)
+        self.grid(l,[self.tile('Dil','Türkçe'),self.tile('Güvenlik','Riskli işlemlerde kullanıcı onayı'),self.tile('Kayıt dizini',str(USER_DIR)),self.tile('Program güncellemeleri','Kullanıcı tarafından başlatılır')])
+        l.addWidget(label('RunDows v'+APP_VERSION+'  •  Kur. Güncelle. Hazırla.',10,muted=True))
+    def open_data_dir(self):
+        USER_DIR.mkdir(parents=True,exist_ok=True)
+        if sys.platform!='win32':
+            QMessageBox.information(self,'Veri klasörü',str(USER_DIR));return
+        try:os.startfile(str(USER_DIR))
+        except OSError as exc:QMessageBox.warning(self,'Veri klasörü',str(exc))
+
+def main():
+    app=QApplication(sys.argv);app.setApplicationName('RunDows');app.setStyle('Fusion')
+    win=Main();win.show();return app.exec()
+
+if __name__=='__main__':sys.exit(main())

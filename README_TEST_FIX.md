@@ -1,0 +1,1 @@
+RunDows v0.9.21.3: ZIP ham merkez dizini ve yerel başlık dosya adları denetlenir. Windows zipfile normalizasyonundan bağımsız test doğrulaması. Windows/PySide6 tam test sonucu kullanıcı bilgisayarında teyit edilmeli.
