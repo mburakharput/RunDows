@@ -15,4 +15,12 @@ class WizardTests(unittest.TestCase):
         self.assertIn('runs-on: windows-latest', text)
         self.assertIn('pyinstaller', text)
         self.assertIn('ISCC.exe', text)
-        self.assertIn('gh release create', text)
+        # Build runs produce private artifacts only; publishing happens locally
+        # after Ed25519 signing and signature verification.
+        self.assertIn('actions/upload-artifact@v4', text)
+        self.assertNotIn('gh release create', text)
+        publisher = (root / 'release_tools/Publish-VerifiedInstaller.ps1').read_text(encoding='utf-8')
+        self.assertIn('gh release create', publisher)
+        self.assertIn('sign --key-file', publisher)
+        self.assertIn('verify --installer', publisher)
+        self.assertIn('if (-not $Publish)', publisher)
