@@ -2,7 +2,7 @@
 <#
 Verified publisher for applications with GitHub Actions build artifacts.
 Example: ./release_tools/Publish-VerifiedInstaller.ps1 -BuildRunId 123 -SourceCommit '<40hex>' -InstallerSha256 '<64hex>' -App RunDows -Version 0.9.28
-Publishes ONLY an EXE and SHA256SUMS.txt; never source archives.
+Publishes only installer, SHA256SUMS.txt, Ed25519 signed manifest and signature; never source archives.
 #>
 [CmdletBinding()]
 param(
@@ -11,6 +11,7 @@ param(
  [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{40}$')][string]$SourceCommit,
  [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$InstallerSha256,
  [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+(?:\.\d+)?$')][string]$Version,
+ [Parameter(Mandatory)][string]$KeyFile,
  [switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,19 @@ $configs = @{
  VideoRipStudio = @{ Source = 'mburakharput/Video-Rip-Studio'; Prefix='VideoRipStudio'; ExpectedFile="VideoRipStudio-Setup-$Version.exe" }
 }
 $cfg = $configs[$App]
+if ($App -ne 'RunDows') { throw 'Signed publisher currently supports RunDows only.' }
+$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Split-Path -Parent $scriptRoot
+$signer = Join-Path $scriptRoot 'sign_release.py'
+$releaseConfig = Join-Path $repoRoot 'release-config.json'
+if (!(Test-Path -LiteralPath $KeyFile -PathType Leaf)) { throw 'Local signing key missing.' }
+if (!(Test-Path -LiteralPath $signer -PathType Leaf)) { throw 'RunDows signer missing.' }
+if (!(Get-Command py -ErrorAction SilentlyContinue)) { throw 'Python launcher missing.' }
+$releaseCfg = Get-Content -LiteralPath $releaseConfig -Raw | ConvertFrom-Json
+if ($releaseCfg.version -ne $Version -or $releaseCfg.asset_prefix -ne 'RunDows' -or $releaseCfg.tag_prefix -ne 'RunDows-v' -or $releaseCfg.repository -ne 'mburakharput/uygulama-guncellemeleri') { throw 'Local release config mismatch.' }
+$expectedPublic = $releaseCfg.signing_public_key
+$publicResult = & py -3 $signer public --key-file $KeyFile
+if ($LASTEXITCODE -ne 0 -or $publicResult -ne "PUBLIC_KEY=$expectedPublic") { throw 'Signing key does not match trusted RunDows public key.' }
 $target = 'mburakharput/uygulama-guncellemeleri'
 $tag = "$($cfg.Prefix)-v$Version"
 if (!(Get-Command gh -ErrorAction SilentlyContinue)) { throw 'GitHub CLI (gh) not found.' }
@@ -46,11 +60,18 @@ try {
   if ($sums.Count -ne 1) { throw 'Expected one SHA256SUMS.txt in build artifact.' }
   $sumLine = (Get-Content $sums[0].FullName -Raw).Trim()
   if ($sumLine -ne "$actual  $($exe.Name)") { throw 'SHA256SUMS.txt does not match EXE.' }
+  & py -3 $signer sign --key-file $KeyFile --installer $exe.FullName
+  if ($LASTEXITCODE -ne 0) { throw 'Ed25519 signing failed.' }
+  & py -3 $signer verify --installer $exe.FullName
+  if ($LASTEXITCODE -ne 0) { throw 'Ed25519 manifest/signature verification failed.' }
+  $manifest = Join-Path $exe.DirectoryName "RunDows-$Version-manifest.json"
+  $signature = "$manifest.sig"
+  if (!(Test-Path -LiteralPath $manifest) -or !(Test-Path -LiteralPath $signature)) { throw 'Manifest/signature missing.' }
   gh release view $tag --repo $target *> $null
   if ($LASTEXITCODE -eq 0) { throw "Release already exists; refusing overwrite: $tag" }
   Write-Host "Verified: $App / $tag / $BuildRunId / $SourceCommit / $actual" -ForegroundColor Green
   if (-not $Publish) { Write-Host 'DRY RUN. Nothing published. Add -Publish only after Windows install testing.'; return }
-  gh release create $tag $exe.FullName $sums[0].FullName --repo $target --title "$App $Version - Windows" --notes "Windows x64 installer. BuildRunId: $BuildRunId. SourceCommit: $SourceCommit. Installer SHA256: $actual. Source code is private."
+  gh release create $tag $exe.FullName $sums[0].FullName $manifest $signature --repo $target --title "$App $Version - Windows" --notes "Windows x64 installer. BuildRunId: $BuildRunId. SourceCommit: $SourceCommit. Installer SHA256: $actual. Source code is private."
   if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 }
 finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
