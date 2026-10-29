@@ -35,13 +35,13 @@ def public_key(keyfile):
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
-    for cmd in ("keygen", "public", "sign"):
+    for cmd in ("keygen", "public", "sign", "verify"):
         p = sub.add_parser(cmd)
-        p.add_argument("--key-file", required=True)
-        if cmd == "sign":
+        p.add_argument("--key-file", required=(cmd != "verify"))
+        if cmd in ("sign", "verify"):
             p.add_argument("--installer", required=True)
     args = parser.parse_args()
-    path = ensure_outside_repo(args.key_file)
+    path = ensure_outside_repo(args.key_file) if args.key_file else None
     if args.command == "keygen":
         path.parent.mkdir(parents=True, exist_ok=True)
         seed = os.urandom(32)
@@ -59,10 +59,10 @@ def main():
         print("PUBLIC_KEY=" + public_key(path))
         return
     cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
-    key = load_key(path)
+    key = load_key(path) if args.command == "sign" else None
     if not cfg.get("signing_public_key"):
         raise ValueError("release-config.json signing_public_key has not been configured")
-    if key.verify_key.encode().hex() != cfg["signing_public_key"]:
+    if key is not None and key.verify_key.encode().hex() != cfg["signing_public_key"]:
         raise ValueError("Private key does not match RunDows trusted public key")
     installer = Path(args.installer)
     version = cfg["version"]
@@ -76,12 +76,21 @@ def main():
         "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
     }
     payload = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("ascii")
-    signature = key.sign(payload).signature
-    VerifyKey(key.verify_key.encode()).verify(payload, signature)
     target = installer.with_name(f"RunDows-{version}-manifest.json")
-    target.write_bytes(payload)
-    target.with_name(target.name + ".sig").write_text(signature.hex() + "\n", encoding="ascii")
-    print("SIGNED_AND_VERIFIED: " + str(target))
+    sig_path = target.with_name(target.name + ".sig")
+    if args.command == "sign":
+        signature = key.sign(payload).signature
+        VerifyKey(bytes.fromhex(cfg["signing_public_key"])).verify(payload, signature)
+        target.write_bytes(payload)
+        sig_path.write_text(signature.hex() + "\n", encoding="ascii")
+        print("SIGNED_AND_VERIFIED: " + str(target))
+    else:
+        actual_manifest = target.read_bytes()
+        if actual_manifest != payload:
+            raise ValueError("Manifest does not match installer or trusted configuration")
+        signature = bytes.fromhex(sig_path.read_text(encoding="ascii").strip())
+        VerifyKey(bytes.fromhex(cfg["signing_public_key"])).verify(actual_manifest, signature)
+        print("SIGNATURE_VALID: " + str(target))
 
 if __name__ == "__main__":
     main()
