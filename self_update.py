@@ -1,0 +1,94 @@
+"""RunDows self-update: download three assets and verify before exposing installer."""
+import json
+import tempfile
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlparse
+from update_verification import verify_installer, UnsafeUpdate
+
+API = "https://api.github.com/repos/mburakharput/uygulama-guncellemeleri/releases?per_page=100"
+MAX_MANIFEST = 16384
+MAX_SIGNATURE = 1024
+MAX_INSTALLER = 1024 * 1024 * 1024
+
+def version_tuple(value):
+    parts = value.split(".")
+    if len(parts) not in (3, 4) or any(not p.isascii() or not p.isdigit() for p in parts):
+        raise UnsafeUpdate("Invalid version")
+    return tuple(int(p) for p in parts) + (0,) * (4-len(parts))
+
+def _fetch_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "RunDows-Updater", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=20) as response:
+        if response.geturl().split("?")[0] != API.split("?")[0]:
+            raise UnsafeUpdate("Unexpected release API redirect")
+        return json.load(response)
+
+def find_update(current_version):
+    current = version_tuple(current_version)
+    releases = _fetch_json(API)
+    if not isinstance(releases, list):
+        raise UnsafeUpdate("Unexpected release listing")
+    candidates = []
+    for release in releases:
+        tag = release.get("tag_name", "")
+        if release.get("draft") or release.get("prerelease") or not tag.startswith("RunDows-v"):
+            continue
+        version = tag[len("RunDows-v"):]
+        try:
+            if version_tuple(version) > current:
+                candidates.append((version_tuple(version), release))
+        except (ValueError, UnsafeUpdate):
+            continue
+    if not candidates:
+        return None
+    _, release = max(candidates, key=lambda x: x[0])
+    version = release["tag_name"][len("RunDows-v"):]
+    names = [f"RunDows-{version}-Setup-x64.exe", f"RunDows-{version}-manifest.json", f"RunDows-{version}-manifest.json.sig"]
+    assets = {}
+    for asset in release.get("assets", []):
+        if asset.get("name") in names:
+            if asset["name"] in assets:
+                raise UnsafeUpdate("Duplicate asset name")
+            url = asset.get("browser_download_url", "")
+            parsed = urlparse(url)
+            if parsed.scheme != "https" or parsed.hostname != "github.com" or parsed.path != f"/mburakharput/uygulama-guncellemeleri/releases/download/{release['tag_name']}/{asset['name']}":
+                raise UnsafeUpdate("Invalid release asset URL")
+            assets[asset["name"]] = url
+    if set(names) != set(assets):
+        raise UnsafeUpdate("Signed update assets missing")
+    return {"tag": release["tag_name"], "version": version, "assets": assets}
+
+def _download(url, destination, limit):
+    req = urllib.request.Request(url, headers={"User-Agent": "RunDows-Updater"})
+    with urllib.request.urlopen(req, timeout=60) as response, open(destination, "xb") as output:
+        # GitHub release assets redirect to GitHub's asset CDN over HTTPS.
+        if urlparse(response.geturl()).scheme != "https":
+            raise UnsafeUpdate("Insecure asset redirect")
+        count = 0
+        while True:
+            chunk = response.read(1024*1024)
+            if not chunk:
+                break
+            count += len(chunk)
+            if count > limit:
+                raise UnsafeUpdate("Update exceeds allowed size")
+            output.write(chunk)
+
+def download_verified(update):
+    # Retain verified update in a dedicated temp directory until user opts to open it.
+    folder = Path(tempfile.mkdtemp(prefix="RunDows-verified-"))
+    names = list(update["assets"])
+    try:
+        for name in names:
+            max_size = MAX_INSTALLER if name.endswith(".exe") else MAX_SIGNATURE if name.endswith(".sig") else MAX_MANIFEST
+            _download(update["assets"][name], folder / name, max_size)
+        exe = folder / f"RunDows-{update['version']}-Setup-x64.exe"
+        manifest = folder / f"RunDows-{update['version']}-manifest.json"
+        signature = folder / f"RunDows-{update['version']}-manifest.json.sig"
+        verify_installer(exe, manifest, signature, expected_tag=update["tag"])
+        return exe
+    except Exception:
+        import shutil
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
