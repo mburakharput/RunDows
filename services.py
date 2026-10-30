@@ -550,7 +550,10 @@ def enrich_devices_from_powershell(devices):
     command=(
         '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); '
         '$OutputEncoding=[Console]::OutputEncoding; '
-        'Get-PnpDevice | Select-Object InstanceId,FriendlyName,Class,Status | '
+        'Get-PnpDevice | ForEach-Object { $d=$_; '
+        '$m=Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName DEVPKEY_Device_Manufacturer -ErrorAction SilentlyContinue; '
+        '[pscustomobject]@{InstanceId=$d.InstanceId;FriendlyName=$d.FriendlyName;Class=$d.Class;Status=$d.Status; '
+        'Manufacturer=if($m){[string]$m.Data}else{\"\"}} } | '
         'ConvertTo-Json -Compress -Depth 3'
     )
     try:
@@ -572,6 +575,8 @@ def enrich_devices_from_powershell(devices):
             friendly=str(match.get('FriendlyName') or '').strip()
             if friendly and (not device.get('name') or device.get('name')==device.get('instance_id')):
                 device['name']=friendly
+            if not device.get('manufacturer') and match.get('Manufacturer'):
+                device['manufacturer']=str(match['Manufacturer']).strip()
             if not device.get('class_name') and match.get('Class'):
                 device['class_name']=str(match['Class'])
             if not device.get('status') and match.get('Status'):
