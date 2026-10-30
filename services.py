@@ -65,11 +65,18 @@ FRIENDLY_APPX_NAMES = {
     'microsoft.microsoftstickyNotes'.casefold(): 'Yapışkan Notlar',
     'microsoft.windowsphotos': 'Microsoft Fotoğraflar',
     'microsoft.paint': 'Paint',
+    'microsoftcorporationii.winappruntimesingleton': 'Windows App Runtime',
+    'microsoftwindows.client.webexperience': 'Windows Web Experience Pack',
+    'microsoftwindows.crossdevice': 'Windows Cross Device Experience',
+    'winrar.shellextension': 'WinRAR Shell Extension',
 }
 
 def display_installed_publisher(item):
     """Shorten certificate distinguished names for display; retain original metadata."""
     raw=str(item.get('publisher') or '').strip()
+    # A publisher GUID is not a human-readable company name.
+    if re.fullmatch(r'[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,}',raw):
+        return 'Yayıncı bilgisi belirtilmemiş'
     if not raw.startswith(('CN=', 'cn=')):
         return raw
     match=re.search(r'(?:^|,)\s*O=([^,]+)',raw,re.IGNORECASE)
