@@ -66,6 +66,9 @@ FRIENDLY_APPX_NAMES = {
     'microsoft.windowsphotos': 'Microsoft Fotoğraflar',
     'microsoft.paint': 'Paint',
     'microsoftcorporationii.winappruntimesingleton': 'Windows App Runtime',
+    'microsoftcorporationii.winappruntime.main.1.8': 'Windows App Runtime 1.8',
+    'microsoftcorporationii.winappruntime.main.2': 'Windows App Runtime 2',
+    'microsoftcorporationii.winappruntime.singleton': 'Windows App Runtime Singleton',
     'microsoftwindows.client.webexperience': 'Windows Web Experience Pack',
     'microsoftwindows.crossdevice': 'Windows Cross Device Experience',
     'winrar.shellextension': 'WinRAR Shell Extension',
@@ -123,6 +126,17 @@ def display_installed_name(item):
             or readable_system_package_name(original))
 
 
+def installed_display_sort_key(item):
+    """Sort by the name shown to users, with Turkish letters grouped naturally."""
+    import unicodedata
+    value=display_installed_name(item).strip()
+    order={'ç':'c~','ğ':'g~','ı':'i','i':'i~','ö':'o~','ş':'s~','ü':'u~'}
+    folded=''.join(order.get(c,c) for c in value.lower())
+    folded=unicodedata.normalize('NFKD',folded)
+    folded=''.join(c for c in folded if not unicodedata.combining(c))
+    return (folded, value.casefold(), str(item.get('package_full_name') or item.get('id') or '').casefold())
+
+
 def possible_duplicate_names(items):
     """Flag similar installed names, but never merge or delete install records."""
     groups={}
@@ -156,10 +170,10 @@ def filter_installed_inventory(items, kind='all', term=''):
     if kind not in ('all','system','store','desktop'):
         raise ValueError('Geçersiz program kaynak filtresi')
     term=term.strip().casefold()
-    return [item for item in items
+    return sorted((item for item in items
             if (kind=='all' or installed_source_kind(item)==kind)
-            and (not term or any(term in str(item.get(k,'')).casefold()
-                                 for k in ('name','publisher','version','source','category')))]
+            and (not term or term in display_installed_name(item).casefold() or any(term in str(item.get(k,'')).casefold()
+                                 for k in ('name','publisher','version','source','category')))),key=installed_display_sort_key)
 
 
 def registry_inventory_key(scope, subname, item):
@@ -259,7 +273,7 @@ def installed_program_inventory():
                          'package_full_name':str(item.get('PackageFullName') or ''),
                          'display_name':str(item.get('DisplayName') or '')})
         except (OSError,ValueError,subprocess.TimeoutExpired):pass
-    return sorted(entries.values(),key=lambda x:x['name'].casefold())
+    return sorted(entries.values(),key=installed_display_sort_key)
 
 
 def uninstall_spec(item):
