@@ -1761,14 +1761,8 @@ class Main(QMainWindow):
         self.start_task('Dosya geri yükleme',restore_backup,(Path(source),Path(dest)),'restore','Başarılı',lambda count:f'{count} dosya geri yüklendi.')
     def drivers(self,l):
         self.title(l,'Sürücü Merkezi','Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.')
-        self.grid(l,[
-            self.tile('Donanım taraması','Bağlı ve sorunlu aygıtları listele',self.scan_devices),
-            self.tile('Aygıt ayrıntıları','Listeden aygıt seç; bilgileri aşağıda gör',self.focus_device_details),
-            self.tile('Sürücü yedeği','Üçüncü taraf sürücü paketlerini dışa aktar',self.backup_drivers),
-            self.tile('Güvenli inceleme','Yerel INF dosyalarını denetle',self.review_driver_backup),
-        ])
         row=hbox();self.devices_scan_btn=button('Donanımı tara / yenile',self.scan_devices,True);row.addWidget(self.devices_scan_btn)
-        row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
+        row.addWidget(button('Aygıt ayrıntıları',self.focus_device_details));row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
         l.addWidget(label('Donanım ve Aygıtlar',17,True))
         filters=hbox();self.device_search=QLineEdit();self.device_search.setPlaceholderText('Aygıt adı, üretici veya donanım kimliği ara...');self.device_search.textChanged.connect(self.render_devices);filters.addWidget(self.device_search,1)
         self.device_problem_filter=QCheckBox('Yalnızca sorunlu aygıtlar');self.device_problem_filter.toggled.connect(self.render_devices);filters.addWidget(self.device_problem_filter);l.addLayout(filters)
