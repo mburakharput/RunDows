@@ -53,6 +53,34 @@ def read_profile(path):
     obj['folders']=validate_profile_folders(obj.get('folders', []))
     return obj
 
+FRIENDLY_APPX_NAMES = {
+    '5319275a.whatsappdesktop': 'WhatsApp',
+    'microsoft.windowscalculator': 'Hesap Makinesi',
+    'microsoft.windowsnotepad': 'Not Defteri',
+    'microsoft.windowsterminal': 'Windows Terminal',
+    'microsoft.microsoftstickyNotes'.casefold(): 'Yapışkan Notlar',
+    'microsoft.windowsphotos': 'Microsoft Fotoğraflar',
+    'microsoft.paint': 'Paint',
+}
+
+def display_installed_name(item):
+    """A display-only Appx alias; never replace package identity used for removal."""
+    original=str(item.get('name') or '').strip()
+    if not str(item.get('source','')).startswith('Microsoft Store / Appx'):
+        return original
+    return FRIENDLY_APPX_NAMES.get(original.casefold(), original)
+
+
+def possible_duplicate_names(items):
+    """Flag similar installed names, but never merge or delete install records."""
+    groups={}
+    for item in items:
+        name=display_installed_name(item).casefold().replace(' ', '')
+        if name:
+            groups.setdefault(name,[]).append(item)
+    return {name for name,group in groups.items() if len(group)>1}
+
+
 def installed_source_kind(item):
     """A conservative inventory category, not proof of original download channel."""
     if item.get('system'):
