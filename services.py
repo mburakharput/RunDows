@@ -96,8 +96,8 @@ def display_installed_name(item):
     original=str(item.get('name') or '').strip()
     if not str(item.get('source','')).startswith('Microsoft Store / Appx'):
         return original
-    return (FRIENDLY_APPX_NAMES.get(original.casefold())
-            or str(item.get('display_name') or '').strip()
+    return (str(item.get('display_name') or '').strip()
+            or FRIENDLY_APPX_NAMES.get(original.casefold())
             or original)
 
 
