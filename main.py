@@ -139,7 +139,7 @@ def parse_driver_package_output(output):
     """Display exported driver packages. Accept Turkish and English PnPUtil labels."""
     import re
     aliases = {
-        'published': ('published name', 'yayımlanan ad', 'yayınlanan ad', 'yayimlanan ad'),
+        'published': ('published name', 'yayımlanan ad', 'yayımlanan adı', 'yayınlanan ad', 'yayınlanan adı', 'yayimlanan ad'),
         'original': ('original name', 'özgün ad', 'orijinal ad'),
         'provider': ('provider name', 'sağlayıcı adı', 'sağlayıcı'),
         'class': ('class name', 'sınıf adı', 'sınıf'),
