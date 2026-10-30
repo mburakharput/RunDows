@@ -67,6 +67,30 @@ FRIENDLY_APPX_NAMES = {
     'microsoft.paint': 'Paint',
 }
 
+def display_installed_publisher(item):
+    """Shorten certificate distinguished names for display; retain original metadata."""
+    raw=str(item.get('publisher') or '').strip()
+    if not raw.startswith(('CN=', 'cn=')):
+        return raw
+    match=re.search(r'(?:^|,)\s*O=([^,]+)',raw,re.IGNORECASE)
+    if match:
+        return match.group(1).strip()
+    match=re.match(r'CN=([^,]+)',raw,re.IGNORECASE)
+    return match.group(1).strip() if match else raw
+
+
+def protected_appx(item):
+    """Conservatively protect clearly internal Windows Appx records."""
+    if not str(item.get('source','')).startswith('Microsoft Store / Appx'):
+        return False
+    name=str(item.get('name') or '').casefold()
+    return name.startswith(('microsoft.windows.', 'microsoft.net.native.',
+                            'microsoft.vclibs.', 'microsoft.ui.xaml.',
+                            'microsoft.aad.', 'microsoft.accountscontrol',
+                            'microsoft.bioenrollment', 'microsoft.cred',
+                            'microsoft.desktopappinstaller'))
+
+
 def display_installed_name(item):
     """A display-only Appx alias; never replace package identity used for removal."""
     original=str(item.get('name') or '').strip()
@@ -79,6 +103,9 @@ def possible_duplicate_names(items):
     """Flag similar installed names, but never merge or delete install records."""
     groups={}
     for item in items:
+        # Different Appx package versions/architectures are not duplicate installs.
+        if str(item.get('source','')).startswith('Microsoft Store / Appx'):
+            continue
         name=display_installed_name(item).casefold().replace(' ', '')
         if name:
             groups.setdefault(name,[]).append(item)
@@ -87,7 +114,7 @@ def possible_duplicate_names(items):
 
 def installed_source_kind(item):
     """A conservative inventory category, not proof of original download channel."""
-    if item.get('system'):
+    if item.get('system') or protected_appx(item):
         return 'system'
     if str(item.get('source','')).startswith('Microsoft Store / Appx'):
         return 'store'
