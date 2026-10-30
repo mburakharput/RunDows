@@ -164,6 +164,10 @@ def parse_driver_package_output(output):
             found=re.search(r'(?<!\d)(\d+(?:\.\d+){2,})(?!\d)',value)
             if found:entry['version']=found.group(1)
             entry['date']=value.replace(found.group(1),'').strip(' ,;') if found else value
+        elif field=='version' and re.search(r'\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}',value):
+            found=re.search(r'(?<!\d)(\d+(?:\.\d+){2,})(?!\d)',value)
+            entry['version']=found.group(1) if found else value
+            if found:entry['date']=value.replace(found.group(1),'').strip(' ,;')
         else:
             entry[field]=value
     if entry.get('published'):records.append(entry)
