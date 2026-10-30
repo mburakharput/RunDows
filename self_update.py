@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from update_verification import verify_installer, UnsafeUpdate
 
 API = "https://api.github.com/repos/mburakharput/uygulama-guncellemeleri/releases?per_page=100"
+MAX_PAGES = 20
 MAX_MANIFEST = 16384
 MAX_SIGNATURE = 1024
 MAX_INSTALLER = 1024 * 1024 * 1024
@@ -20,26 +21,31 @@ def version_tuple(value):
 def _fetch_json(url):
     req = urllib.request.Request(url, headers={"User-Agent": "RunDows-Updater", "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=20) as response:
-        if response.geturl().split("?")[0] != API.split("?")[0]:
+        if urlparse(response.geturl())._replace(query="", fragment="").geturl() != API.split("?")[0]:
             raise UnsafeUpdate("Unexpected release API redirect")
         return json.load(response)
 
 def find_update(current_version):
     current = version_tuple(current_version)
-    releases = _fetch_json(API)
-    if not isinstance(releases, list):
-        raise UnsafeUpdate("Unexpected release listing")
     candidates = []
-    for release in releases:
-        tag = release.get("tag_name", "")
-        if release.get("draft") or release.get("prerelease") or not tag.startswith("RunDows-v"):
-            continue
-        version = tag[len("RunDows-v"):]
-        try:
-            if version_tuple(version) > current:
-                candidates.append((version_tuple(version), release))
-        except (ValueError, UnsafeUpdate):
-            continue
+    # Central repository contains releases from multiple applications.
+    # Scan bounded pages rather than assuming RunDows is on the first page.
+    for page in range(1, MAX_PAGES + 1):
+        releases = _fetch_json(f"{API}&page={page}")
+        if not isinstance(releases, list):
+            raise UnsafeUpdate("Unexpected release listing")
+        if not releases:
+            break
+        for release in releases:
+            tag = release.get("tag_name", "")
+            if release.get("draft") or release.get("prerelease") or not tag.startswith("RunDows-v"):
+                continue
+            version = tag[len("RunDows-v"):]
+            try:
+                if version_tuple(version) > current:
+                    candidates.append((version_tuple(version), release))
+            except (ValueError, UnsafeUpdate):
+                continue
     if not candidates:
         return None
     _, release = max(candidates, key=lambda x: x[0])
