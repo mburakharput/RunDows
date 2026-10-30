@@ -11,9 +11,10 @@ def test_driver_center_does_not_show_large_duplicate_cards():
     assert "self.grid(l,[" not in body
 
 def test_compact_driver_toolbar_retains_all_card_actions():
-    for callback in ('self.scan_devices','self.focus_device_details','self.backup_drivers','self.review_driver_backup'):
+    for callback in ('self.scan_devices','self.inspect_drivers','self.backup_drivers','self.review_driver_backup'):
         assert callback in body
-    assert "button('Aygıt ayrıntıları',self.focus_device_details)" in body
+    assert "button('Aygıt ayrıntıları',self.focus_device_details)" not in body
+    assert body.index("button('Donanımı tara / yenile'") < body.index("button('Sürücü paketlerini listele'") < body.index("button('Windows Update'")
 
 def test_driver_center_keeps_package_and_update_links():
     for callback in ('self.open_windows_update','self.open_driver_catalog','self.inspect_drivers'):
