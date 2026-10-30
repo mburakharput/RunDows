@@ -563,6 +563,17 @@ class TaskWorker(QThread):
             self.failed.emit(str(exc))
 
 DARK = """
+QScrollBar:vertical {background:#13283B;width:10px;margin:2px 1px;border:none;border-radius:5px}
+QScrollBar::handle:vertical {background:#537A95;min-height:28px;border-radius:4px}
+QScrollBar::handle:vertical:hover {background:#48B3D9}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0px;border:none;background:transparent}
+QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {background:transparent}
+QScrollBar:horizontal {background:#13283B;height:10px;margin:1px 2px;border:none;border-radius:5px}
+QScrollBar::handle:horizontal {background:#537A95;min-width:28px;border-radius:4px}
+QScrollBar::handle:horizontal:hover {background:#48B3D9}
+QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal {width:0px;border:none;background:transparent}
+QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal {background:transparent}
+
 QWidget {background:#13283B;color:#e7f2fc;font-family:'Segoe UI';font-size:12px}
 QLabel {background:transparent;border:none}
 QFrame#sidebar QLabel {background:transparent}
@@ -596,6 +607,17 @@ QProgressBar {background:#294C63;border:0;border-radius:6px;height:11px}
 QProgressBar::chunk {background:#04b8dd;border-radius:6px}
 """
 LIGHT = """
+QScrollBar:vertical {background:#EDF5F9;width:10px;margin:2px 1px;border:none;border-radius:5px}
+QScrollBar::handle:vertical {background:#A5C1D1;min-height:28px;border-radius:4px}
+QScrollBar::handle:vertical:hover {background:#2499C6}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0px;border:none;background:transparent}
+QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {background:transparent}
+QScrollBar:horizontal {background:#EDF5F9;height:10px;margin:1px 2px;border:none;border-radius:5px}
+QScrollBar::handle:horizontal {background:#A5C1D1;min-width:28px;border-radius:4px}
+QScrollBar::handle:horizontal:hover {background:#2499C6}
+QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal {width:0px;border:none;background:transparent}
+QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal {background:transparent}
+
 QWidget {background:#edf5f9;color:#16334d;font-family:'Segoe UI';font-size:12px}
 QLabel {background:transparent;border:none}
 QFrame#sidebar QLabel {background:transparent}
