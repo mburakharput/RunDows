@@ -79,6 +79,21 @@ def filter_installed_inventory(items, kind='all', term=''):
                                  for k in ('name','publisher','version','source','category')))]
 
 
+def registry_inventory_key(scope, subname, item):
+    """Collapse only mirrored 32/64-bit registry views of the same uninstall record.
+
+    Do not merge by display name: separate uninstallers and user scopes must stay
+    independently selectable for safe removal.
+    """
+    return (
+        'registry', scope, subname.casefold(),
+        str(item.get('name', '')).casefold(),
+        str(item.get('version', '')).casefold(),
+        str(item.get('publisher', '')).casefold(),
+        str(item.get('uninstall_string', '')).strip().casefold(),
+    )
+
+
 def installed_program_inventory():
     """Inventory of registry and Appx packages, with uninstall metadata (never executed)."""
     if sys.platform != 'win32':
@@ -115,7 +130,7 @@ def installed_program_inventory():
                               'display_icon':read(sub,'DisplayIcon'),
                               'uninstall_string':read(sub,'UninstallString'),
                               'system':system}
-                        key=('registry',scope,base,subname.casefold())
+                        key=registry_inventory_key(scope,subname,item)
                         entries.setdefault(key,item)
     ps=shutil.which('powershell.exe') or shutil.which('powershell')
     if ps:
