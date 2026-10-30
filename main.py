@@ -950,8 +950,8 @@ class Main(QMainWindow):
         bar=hbox();self.search=QLineEdit();self.search.setPlaceholderText('Program ara...');self.search.textChanged.connect(self.refresh_catalog);self.search.returnPressed.connect(self.search_winget);bar.addWidget(self.search,1)
         self.cat=QComboBox();self.cat.addItems(['Tüm kategoriler','İnternet','Medya','Araçlar','Geliştirme']);self.cat.currentIndexChanged.connect(self.refresh_catalog);bar.addWidget(self.cat);l.addLayout(bar)
         l.addWidget(label('Gerçek kurulum yalnızca Windows üzerinde winget hazırsa ve açık onay verirsen başlar. GitHub ve diğer kaynak sonuçları otomatik kurulmaz.',10,muted=True))
-        icons=hbox();icons.addWidget(button('Tüm kaynaklarda ara',self.search_winget,True));icons.addWidget(button('Uygulama logolarını indir / yenile',self.download_icons));icons.addWidget(button('Winget durumunu denetle',self.check_winget));icons.addWidget(button('Bilgisayarımdaki programları listele',self.open_installed_inventory));icons.addStretch();l.addLayout(icons)
-        sources=hbox()
+        icons=hbox();icons.addWidget(button('Tüm kaynaklarda ara',self.search_winget,True));icons.addWidget(button('Winget durumunu denetle',self.check_winget));icons.addWidget(button('Bilgisayarımdaki programları listele',self.open_installed_inventory));icons.addStretch();l.addLayout(icons)
+        self.discovery_panel=QWidget();sources=hbox()
         sources.addWidget(label('Kaynak grubu:',10,True))
         self.discovery_group=QComboBox()
         self.discovery_group.addItems(list(SOURCE_GROUPS))
@@ -962,8 +962,8 @@ class Main(QMainWindow):
         self.discovery_source.setToolTip('Winget dışındaki kaynaklar varsayılan tarayıcıda açılır; RunDows bu sitelerden otomatik EXE kurmaz.')
         sources.addWidget(self.discovery_source,1)
         sources.addWidget(button('Kaynakta ara ↗',self.search_other_sources,True))
-        l.addLayout(sources)
-        l.addWidget(label('Winget, Store, GitHub ve kuruluysa Chocolatey/Scoop birlikte aranır. Diğer kaynaklar tarayıcıda açılır. Üçüncü taraf sitelerin çalışırlığı/güvenliği doğrulanmamıştır; değiştirilmiş kurucular otomatik indirilmez veya kurulmaz.',10,muted=True))
+        self.discovery_panel.setLayout(sources);l.addWidget(self.discovery_panel)
+        self.discovery_help=label('Winget, Store, GitHub ve kuruluysa Chocolatey/Scoop birlikte aranır. Diğer kaynaklar tarayıcıda açılır. Üçüncü taraf sitelerin çalışırlığı/güvenliği doğrulanmamıştır; değiştirilmiş kurucular otomatik indirilmez veya kurulmaz.',10,muted=True);l.addWidget(self.discovery_help)
         self.installed_note=label('Bu öneri listesi bilgisayarındaki yüklü program listesi değildir. Yüklüleri görmek için üstten ilgili görünümü seç.',10,muted=True);l.addWidget(self.installed_note)
         self.remote_note=label('Program adını yazıp Enter’a bas: kaynaklar tek listede gösterilir.',10,muted=True);l.addWidget(self.remote_note)
         filter_row=hbox(); filter_row.addWidget(label('Sonuçları göster:',10,True))
@@ -972,7 +972,7 @@ class Main(QMainWindow):
         self.source_filter.currentIndexChanged.connect(self.refresh_catalog)
         filter_row.addWidget(self.source_filter)
         filter_row.addStretch()
-        l.addLayout(filter_row)
+        self.source_filter_panel=QWidget();self.source_filter_panel.setLayout(filter_row);l.addWidget(self.source_filter_panel)
         self.compare_note=label('Kaynaklar ayrı gösterilir; aynı adlı yazılımlar otomatik olarak eşdeğer kabul edilmez.',10,muted=True)
         l.addWidget(self.compare_note)
         self.catalog=QTableWidget();self.catalog.setColumnCount(6);self.catalog.setHorizontalHeaderLabels(['Seç','Logo','Program','Yayıncı','Paket kimliği / Sürüm','Kaynak / Bağlantı']);self.catalog.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch)
@@ -1121,6 +1121,10 @@ class Main(QMainWindow):
         self.remove_installed_button.setVisible(mode=='Bilgisayarımda Yüklü Programlar')
         self.cat.setEnabled(mode!='Bilgisayarımda Yüklü Programlar')
         self.source_filter.setEnabled(mode=='Arama Sonuçları')
+        self.discovery_panel.setVisible(mode=='Arama Sonuçları')
+        self.discovery_help.setVisible(mode=='Arama Sonuçları')
+        self.source_filter_panel.setVisible(mode=='Arama Sonuçları')
+        self.cat.setVisible(mode!='Bilgisayarımda Yüklü Programlar')
         if mode=='Bilgisayarımda Yüklü Programlar' and not self.installed_inventory and not self.catalog_scan_busy:
             self.scan_catalog_installed()
         else:self.refresh_catalog()
@@ -1146,15 +1150,20 @@ class Main(QMainWindow):
         if self.installer_mode=='Bilgisayarımda Yüklü Programlar':self.render_installed_inventory()
 
     def render_installed_inventory(self):
-        from services import filter_installed_inventory, installed_source_kind
+        from services import filter_installed_inventory, installed_source_kind, display_installed_name, possible_duplicate_names
         term=self.search.text().strip().casefold()
         items=filter_installed_inventory(self.installed_inventory,self.installed_source_filter,term)
         self.visible_installed_inventory=items
+        duplicate_names=possible_duplicate_names(self.installed_inventory)
         self.catalog.setHorizontalHeaderLabels(['Seç','Logo','Program','Yayıncı','Sürüm','Kayıt kaynağı'])
         self.catalog.setRowCount(len(items))
         for row,p in enumerate(items):
             self.catalog.setItem(row,0,QTableWidgetItem(''))
-            name=QTableWidgetItem(p['name']);name.setIcon(installed_program_icon(p))
+            display_name=display_installed_name(p)
+            similar=display_name.casefold().replace(' ','') in duplicate_names
+            name=QTableWidgetItem(display_name + ('  · Olası tekrar' if similar else ''))
+            name.setToolTip('Olası tekrar: kaldırmadan önce kayıtları karşılaştırın.' if similar else p.get('name',''))
+            name.setIcon(installed_program_icon(p))
             self.catalog.setItem(row,2,name)
             self.catalog.setItem(row,3,QTableWidgetItem(p.get('publisher','')))
             self.catalog.setItem(row,4,QTableWidgetItem(p.get('version','')))
