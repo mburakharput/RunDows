@@ -1849,11 +1849,12 @@ class Main(QMainWindow):
              if (not only or d.get('problem'))
              and (not query or query in ' '.join(str(v) for v in d.values()).casefold())),
             key=lambda d:(not bool(d.get('problem')),str(d.get('name','')).casefold()))
+        from services import display_device_name
         table=self.device_table;table.setRowCount(len(self.visible_device_records))
         for i,d in enumerate(self.visible_device_records):
             problematic=bool(d.get('problem'))
             status='Sorunlu' if problematic else d.get('status','Bilinmiyor')
-            values=(d.get('name',''),device_type_label(d),d.get('manufacturer','—'),status,d.get('class_name','—'))
+            values=(display_device_name(d),device_type_label(d),d.get('manufacturer','—'),status,d.get('class_name','—'))
             for j,value in enumerate(values):
                 cell=QTableWidgetItem(str(value))
                 if problematic and j==3:
