@@ -449,18 +449,18 @@ def parse_winget_upgrades(output):
 
 class SelfUpdateWorker(QThread):
     finished_check = Signal(object, str)
-    def __init__(self, current, parent=None):
+    def __init__(self, current=None, update=None, parent=None):
         super().__init__(parent)
         self.current = current
+        self.update = update
     def run(self):
         try:
             from self_update import find_update, download_verified
-            update = find_update(self.current)
-            if update is None:
-                self.finished_check.emit(None, "")
-                return
-            installer = download_verified(update)
-            self.finished_check.emit({"update": update, "installer": str(installer)}, "")
+            if self.update is None:
+                self.finished_check.emit(find_update(self.current), "")
+            else:
+                installer = download_verified(self.update)
+                self.finished_check.emit({"update": self.update, "installer": str(installer)}, "")
         except Exception as exc:
             self.finished_check.emit(None, str(exc))
 
@@ -2069,20 +2069,42 @@ class Main(QMainWindow):
         if getattr(self,'self_update_worker',None) is not None and self.self_update_worker.isRunning():
             QMessageBox.information(self,'RunDows','Güncelleme kontrolü devam ediyor.')
             return
-        self.self_update_worker=SelfUpdateWorker(APP_VERSION,self)
-        self.self_update_worker.finished_check.connect(self.on_self_update_result)
+        self.self_update_worker=SelfUpdateWorker(current=APP_VERSION,parent=self)
+        self.self_update_worker.finished_check.connect(self.on_self_update_found)
         self.self_update_worker.start()
-        self.statusBar().showMessage('RunDows: imzalı güncelleme kontrol ediliyor...')
-    def on_self_update_result(self,result,error):
+        self.statusBar().showMessage('RunDows: yeni sürüm aranıyor...')
+    def on_self_update_found(self,update,error):
         if error:
             self.statusBar().showMessage('RunDows güncelleme kontrolü başarısız.',8000)
-            QMessageBox.warning(self,'Güncelleme doğrulanamadı','Kurulum engellendi. '+error)
+            QMessageBox.warning(self,'Güncelleme kontrolü başarısız',error)
             return
-        if result is None:
+        if update is None:
             self.statusBar().showMessage('RunDows güncel.',7000)
             QMessageBox.information(self,'RunDows','Daha yeni bir RunDows sürümü bulunamadı.')
             return
+        version=update['version']
+        choice=QMessageBox.question(
+            self,'Yeni RunDows sürümü',
+            f'RunDows {version} bulundu. Kurulum dosyası indirildikten sonra imza ve SHA-256 doğrulanacak.\\n'
+            'İndirmeye başlamak istiyor musun?',
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if choice!=QMessageBox.StandardButton.Yes:
+            self.statusBar().showMessage('Güncelleme indirmesi iptal edildi.',5000)
+            return
+        self.self_update_worker=SelfUpdateWorker(update=update,parent=self)
+        self.self_update_worker.finished_check.connect(self.on_self_update_result)
+        self.self_update_worker.start()
+        self.statusBar().showMessage(f'RunDows {version} indiriliyor ve doğrulanıyor...')
+    def on_self_update_result(self,result,error):
+        if error:
+            self.statusBar().showMessage('RunDows güncelleme doğrulaması başarısız.',8000)
+            QMessageBox.warning(self,'Güncelleme engellendi','Kurulum engellendi: '+error)
+            return
+        if result is None:
+            QMessageBox.warning(self,'RunDows','İndirilen güncelleme bulunamadı.')
+            return
         from update_verification import verify_installer
+        import shutil
         installer=Path(result['installer'])
         version=result['update']['version']
         choice=QMessageBox.question(self,'Doğrulanmış RunDows güncellemesi',
@@ -2090,6 +2112,7 @@ class Main(QMainWindow):
             'Kurulum dosyasını açmak istiyor musun? (Kurulum Windows onayı isteyebilir.)',
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if choice!=QMessageBox.StandardButton.Yes:
+            shutil.rmtree(installer.parent,ignore_errors=True)
             return
         try:
             verify_installer(installer,installer.with_name(f'RunDows-{version}-manifest.json'),
