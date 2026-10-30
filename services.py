@@ -96,7 +96,9 @@ def display_installed_name(item):
     original=str(item.get('name') or '').strip()
     if not str(item.get('source','')).startswith('Microsoft Store / Appx'):
         return original
-    return FRIENDLY_APPX_NAMES.get(original.casefold(), original)
+    return (FRIENDLY_APPX_NAMES.get(original.casefold())
+            or str(item.get('display_name') or '').strip()
+            or original)
 
 
 def possible_duplicate_names(items):
@@ -193,8 +195,27 @@ def installed_program_inventory():
                         entries.setdefault(key,item)
     ps=shutil.which('powershell.exe') or shutil.which('powershell')
     if ps:
-        command=('Get-AppxPackage | Select-Object Name,Version,Publisher,PackageFullName,'
-                 'NonRemovable,IsFramework,IsResourcePackage | ConvertTo-Json -Compress -Depth 2')
+        # Start Menu names are user-facing; Get-AppxPackage.Name is a technical ID.
+        # Match on PackageFamilyName, never on a guessed substring of the app name.
+        command=(
+            '$start=@{}; '
+            'Get-StartApps | ForEach-Object { '
+            '  $family=($_.AppID -split "!",2)[0]; '
+            '  if ($family -and $_.Name -and $_.AppID.Contains("!")) { '
+            '    if (-not $start.ContainsKey($family)) { $start[$family]=@() }; '
+            '    $start[$family]+=[string]$_.Name '
+            '  } '
+            '}; '
+            'Get-AppxPackage | ForEach-Object { '
+            '  $pkg=$_; $names=@($start[$pkg.PackageFamilyName] | Select-Object -Unique); '
+            '  $friendly=if ($names.Count -eq 1) { [string]$names[0] } else { \"\" }; '
+            '  [pscustomobject]@{Name=$pkg.Name; Version=[string]$pkg.Version; '
+            '    Publisher=$pkg.Publisher; PackageFullName=$pkg.PackageFullName; '
+            '    PackageFamilyName=$pkg.PackageFamilyName; DisplayName=$friendly; '
+            '    NonRemovable=$pkg.NonRemovable; IsFramework=$pkg.IsFramework; '
+            '    IsResourcePackage=$pkg.IsResourcePackage} '
+            '} | ConvertTo-Json -Compress -Depth 3'
+        )
         try:
             result=subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',command],
                                   capture_output=True,text=True,encoding='utf-8',errors='replace',
@@ -211,7 +232,8 @@ def installed_program_inventory():
                     entries.setdefault(('appx',str(item.get('PackageFullName') or name).casefold()),
                         {'name':name,'version':ver,'publisher':publisher,
                          'source':'Microsoft Store / Appx','id':name,'system':system,
-                         'package_full_name':str(item.get('PackageFullName') or '')})
+                         'package_full_name':str(item.get('PackageFullName') or ''),
+                         'display_name':str(item.get('DisplayName') or '')})
         except (OSError,ValueError,subprocess.TimeoutExpired):pass
     return sorted(entries.values(),key=lambda x:x['name'].casefold())
 
