@@ -115,7 +115,7 @@ def installed_program_inventory():
                               'display_icon':read(sub,'DisplayIcon'),
                               'uninstall_string':read(sub,'UninstallString'),
                               'system':system}
-                        key=('registry',name.casefold(),item['version'].casefold(),item['publisher'].casefold())
+                        key=('registry',scope,base,subname.casefold())
                         entries.setdefault(key,item)
     ps=shutil.which('powershell.exe') or shutil.which('powershell')
     if ps:
