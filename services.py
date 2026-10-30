@@ -55,6 +55,10 @@ def read_profile(path):
 
 FRIENDLY_APPX_NAMES = {
     '5319275a.whatsappdesktop': 'WhatsApp',
+    'appup.intelgraphicsexperience': 'Intel Graphics Experience',
+    'clipchamp.clipchamp': 'Clipchamp',
+    'creativetechnologyltd.soundblasterconnect': 'Sound Blaster Connect',
+    'microsoft.microsoftofficehub': 'Microsoft 365',
     'microsoft.windowscalculator': 'Hesap Makinesi',
     'microsoft.windowsnotepad': 'Not Defteri',
     'microsoft.windowsterminal': 'Windows Terminal',
