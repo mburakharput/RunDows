@@ -556,13 +556,11 @@ def enrich_devices_from_powershell(devices):
     ps=shutil.which('powershell.exe') or shutil.which('powershell')
     if not ps or not devices:
         return devices
+    # One bulk query: per-device Get-PnpDeviceProperty calls can stall scans.
     command=(
         '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); '
         '$OutputEncoding=[Console]::OutputEncoding; '
-        'Get-PnpDevice | ForEach-Object { $d=$_; '
-        '$m=Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName DEVPKEY_Device_Manufacturer -ErrorAction SilentlyContinue; '
-        '[pscustomobject]@{InstanceId=$d.InstanceId;FriendlyName=$d.FriendlyName;Class=$d.Class;Status=$d.Status; '
-        'Manufacturer=if($m){[string]$m.Data}else{\"\"}} } | '
+        'Get-PnpDevice | Select-Object InstanceId,FriendlyName,Class,Status | '
         'ConvertTo-Json -Compress -Depth 3'
     )
     try:
