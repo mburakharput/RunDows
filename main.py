@@ -1848,14 +1848,28 @@ class Main(QMainWindow):
         worker.start()
 
     def render_devices(self,*_):
-        query=self.device_search.text().casefold().strip();only=self.device_problem_filter.isChecked()
-        self.visible_device_records=[d for d in self.device_records if (not only or d.get('problem')) and (not query or query in ' '.join(str(v) for v in d.values()).casefold())]
+        query=self.device_search.text().casefold().strip()
+        only=self.device_problem_filter.isChecked()
+        self.visible_device_records=sorted(
+            (d for d in self.device_records
+             if (not only or d.get('problem'))
+             and (not query or query in ' '.join(str(v) for v in d.values()).casefold())),
+            key=lambda d:(not bool(d.get('problem')),str(d.get('name','')).casefold()))
         table=self.device_table;table.setRowCount(len(self.visible_device_records))
         for i,d in enumerate(self.visible_device_records):
-            for j,value in enumerate((d.get('name',''),device_type_label(d),d.get('manufacturer','—'),'Sorunlu' if d.get('problem') else d.get('status','Bilinmiyor'),d.get('class_name','—'))):
-                table.setItem(i,j,QTableWidgetItem(str(value)))
+            problematic=bool(d.get('problem'))
+            status='Sorunlu' if problematic else d.get('status','Bilinmiyor')
+            values=(d.get('name',''),device_type_label(d),d.get('manufacturer','—'),status,d.get('class_name','—'))
+            for j,value in enumerate(values):
+                cell=QTableWidgetItem(str(value))
+                if problematic and j==3:
+                    cell.setToolTip('Windows bu aygıt için bir sorun bildirdi. Ayrıntıları görmek için satırı seçin.')
+                table.setItem(i,j,cell)
         errors=sum(bool(d.get('problem')) for d in self.device_records)
-        self.device_summary.setText(f'{len(self.visible_device_records)} aygıt gösteriliyor · {errors} sorunlu · Toplam {len(self.device_records)}')
+        self.device_summary.setText(
+            f'{len(self.visible_device_records)} aygıt gösteriliyor · '
+            f'{errors} sorunlu · Toplam {len(self.device_records)}'
+            + (' · Sorunlu aygıtlar listenin başında' if errors else ''))
         self.device_details.clear()
 
     def selected_device(self):
