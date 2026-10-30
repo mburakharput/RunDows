@@ -79,8 +79,14 @@ try {
     if ((Test-Path -LiteralPath $sums) -and ((Get-Content -LiteralPath $sums -Raw).Trim() -cne $expectedSum)) { throw 'Existing local checksum file differs.' }
     [IO.File]::WriteAllText($sums, $expectedSum + "`n", [Text.Encoding]::ASCII)
   }
-  & gh release view $tag --repo $repository --json tagName 1>$null 2>$null
-  if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists. Refusing to overwrite." }
+  # Listing releases avoids interpreting a normal 404 as a PowerShell native-command error.
+  # Fail closed if the list cannot be retrieved.
+  $releasesJson = & gh release list --repo $repository --limit 1000 --json tagName
+  if ($LASTEXITCODE -ne 0) { throw 'Unable to check existing releases; refusing to publish.' }
+  $releases = @($releasesJson | ConvertFrom-Json)
+  if (@($releases | Where-Object { $_.tagName -ceq $tag }).Count -gt 0) {
+    throw "Release $tag already exists. Refusing to overwrite."
+  }
   Write-Host "CHECKS PASSED: $tag SHA256=$hash Ed25519=VALID Mode=$($PSCmdlet.ParameterSetName)" -ForegroundColor Green
   if (-not $Publish) { Write-Host 'DRY RUN: Nothing uploaded. Add -Publish only after review.'; return }
   $notes = "RunDows Windows x64 installer. SHA256: $hash. Signed manifest: Ed25519. Source repository is private."
