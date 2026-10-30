@@ -1149,6 +1149,7 @@ class Main(QMainWindow):
         term=self.search.text().strip().casefold()
         items=filter_installed_inventory(self.installed_inventory,self.installed_source_filter,term)
         self.visible_installed_inventory=items
+        self.catalog.setHorizontalHeaderLabels(['Seç','Logo','Program','Yayıncı','Sürüm','Kayıt kaynağı'])
         self.catalog.setRowCount(len(items))
         for row,p in enumerate(items):
             self.catalog.setItem(row,0,QTableWidgetItem(''))
@@ -1158,7 +1159,17 @@ class Main(QMainWindow):
             self.catalog.setItem(row,4,QTableWidgetItem(p.get('version','')))
             kind=installed_source_kind(p)
             group={'system':'Sistem uygulaması','store':'Microsoft Store / Appx','desktop':'Store dışı'}[kind]
-            self.catalog.setItem(row,5,QTableWidgetItem(group+' · '+p.get('source','')))
+            source=p.get('source','')
+            if source.startswith('Windows kayıtları'):
+                detail=source.split('·',1)[-1].strip()
+                source_label='Kayıt defteri · '+detail
+            elif source.startswith('Microsoft Store / Appx'):
+                source_label='Microsoft Store / Appx'
+            else:
+                source_label=source or 'Bilinmiyor'
+            source_item=QTableWidgetItem(source_label)
+            source_item.setToolTip(f"Kayıt türü: {group}\\nKaynak: {source}\\nKayıt kimliği: {p.get('id','')}")
+            self.catalog.setItem(row,5,source_item)
             self.catalog.setRowHeight(row,45)
         self.catalog.setColumnWidth(0,42);self.catalog.setColumnHidden(1,True)
         self.catalog.setColumnWidth(3,160);self.catalog.setColumnWidth(4,145);self.catalog.setColumnWidth(5,245)
