@@ -538,6 +538,49 @@ def device_type_label(device):
         return 'Sistem / sanal aygıt (tahmini)'
     return f'Diğer ({cls})' if cls else 'Türü bilinmiyor'
 
+def enrich_devices_from_powershell(devices):
+    """Use Windows PnP friendly names when PnPUtil provides only device IDs.
+
+    The raw instance ID remains authoritative for matching and driver operations.
+    Failure to query PowerShell must not erase PnPUtil results.
+    """
+    ps=shutil.which('powershell.exe') or shutil.which('powershell')
+    if not ps or not devices:
+        return devices
+    command=(
+        '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); '
+        '$OutputEncoding=[Console]::OutputEncoding; '
+        'Get-PnpDevice | Select-Object InstanceId,FriendlyName,Class,Status | '
+        'ConvertTo-Json -Compress -Depth 3'
+    )
+    try:
+        p=subprocess.run([ps,'-NoProfile','-NonInteractive','-Command',command],
+                         capture_output=True,timeout=60,
+                         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        if p.returncode:
+            return devices
+        payload=json.loads(p.stdout.decode('utf-8-sig'))
+        if isinstance(payload,dict):
+            payload=[payload]
+        if not isinstance(payload,list):
+            return devices
+        by_id={str(x.get('InstanceId') or '').casefold():x for x in payload if isinstance(x,dict)}
+        for device in devices:
+            match=by_id.get(str(device.get('instance_id') or '').casefold())
+            if not match:
+                continue
+            friendly=str(match.get('FriendlyName') or '').strip()
+            if friendly and (not device.get('name') or device.get('name')==device.get('instance_id')):
+                device['name']=friendly
+            if not device.get('class_name') and match.get('Class'):
+                device['class_name']=str(match['Class'])
+            if not device.get('status') and match.get('Status'):
+                device['status']=str(match['Status'])
+    except (OSError,ValueError,UnicodeError,subprocess.TimeoutExpired):
+        pass
+    return devices
+
+
 def device_inventory():
     """Read-only PnP device inventory; never downloads or installs a driver."""
     if sys.platform!='win32':raise OSError('Aygıt taraması yalnızca Windows üzerinde çalışır.')
@@ -556,7 +599,8 @@ def device_inventory():
             by_id[key]['problem']=d.get('problem','Sorun bildirildi')
         else:
             d['problem']=d.get('problem','Sorun bildirildi');by_id[key]=d
-    return sorted(by_id.values(),key=lambda d:(not bool(d.get('problem')),d.get('name','').casefold()))
+    devices=enrich_devices_from_powershell(list(by_id.values()))
+    return sorted(devices,key=lambda d:(not bool(d.get('problem')),d.get('name','').casefold()))
 
 def export_drivers(dest):
     if sys.platform!='win32':raise OSError('Yalnızca Windows')
