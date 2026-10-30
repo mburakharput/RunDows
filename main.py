@@ -983,6 +983,7 @@ class Main(QMainWindow):
     def refresh_catalog(self,*_):
         if self.installer_mode=='Bilgisayarımda Yüklü Programlar':
             return self.render_installed_inventory()
+        self.catalog.setHorizontalHeaderLabels(['Seç','Logo','Program','Yayıncı','Paket kimliği / Sürüm','Kaynak / Bağlantı'])
         term=self.search.text().casefold();cat=self.cat.currentText()
         rows=[p for p in (CATALOG if self.installer_mode=='Gerekli Programlar' else []) if (term in p[0].casefold() or term in p[1].casefold() or term in p[2].casefold()) and (cat=='Tüm kategoriler' or p[3]==cat)]
         if self.installer_mode=='Arama Sonuçları' and cat=='Tüm kategoriler' and self.remote_query.casefold()==term and term:
@@ -1158,7 +1159,7 @@ class Main(QMainWindow):
             self.catalog.setItem(row,3,QTableWidgetItem(p.get('publisher','')))
             self.catalog.setItem(row,4,QTableWidgetItem(p.get('version','')))
             kind=installed_source_kind(p)
-            group={'system':'Sistem uygulaması','store':'Microsoft Store / Appx','desktop':'Store dışı'}[kind]
+            group={'system':'Korunan / gizli kayıt','store':'Microsoft Store / Appx','desktop':'Masaüstü kaydı'}[kind]
             source=p.get('source','')
             if source.startswith('Windows kayıtları'):
                 detail=source.split('·',1)[-1].strip()
@@ -1174,7 +1175,7 @@ class Main(QMainWindow):
         self.catalog.setColumnWidth(0,42);self.catalog.setColumnHidden(1,True)
         self.catalog.setColumnWidth(3,160);self.catalog.setColumnWidth(4,145);self.catalog.setColumnWidth(5,245)
         self.refresh_inventory_tab_labels()
-        self.compare_note.setText(f'{len(items)} program gösteriliyor · Toplam {len(self.installed_inventory)} kayıt. Sistem / Store / Store dışı grupları kayıt türüne göre belirlenir; kesin indirme kaynağını kanıtlamaz.')
+        self.compare_note.setText(f'{len(items)} kayıt gösteriliyor · Toplam {len(self.installed_inventory)} kayıt. Korunan/gizli kayıtlar Windows kayıt bilgilerine göre belirlenir; kesin indirme kaynağını göstermez.')
         self.catalog_install_button.setEnabled(False)
         self.count.setText('Kaldırmak için bir program satırı seçin · Sistem öğeleri korunur')
 
