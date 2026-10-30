@@ -485,6 +485,7 @@ class UpgradeWorker(QThread):
     progress=Signal(int,int,str)
     output=Signal(str)
     completed=Signal(int,int,bool)
+    failures=Signal(list)
     def __init__(self,ids):
         super().__init__();self.ids=list(ids);self.abort=False;self.process=None
     def cancel(self):
@@ -492,6 +493,7 @@ class UpgradeWorker(QThread):
         if self.process and self.process.poll() is None:self.process.terminate()
     def run(self):
         ok=failed=0
+        failed_ids=[]
         for n,pid in enumerate(self.ids,1):
             if self.abort:break
             self.progress.emit(n,len(self.ids),pid)
@@ -504,9 +506,16 @@ class UpgradeWorker(QThread):
                     if self.abort:break
                 ret=self.process.wait()
                 if ret==0 and not self.abort:ok+=1
-                else:failed+=1;self.output.emit(f'Başarısız: {pid} (kod {ret})')
-            except OSError as exc:failed+=1;self.output.emit(str(exc))
+                else:
+                    failed+=1
+                    failed_ids.append(pid)
+                    self.output.emit(f'Başarısız: {pid} (kod {ret})')
+            except OSError as exc:
+                failed+=1
+                failed_ids.append(pid)
+                self.output.emit(f'Başarısız: {pid} ({exc})')
             finally:self.process=None
+        self.failures.emit(failed_ids)
         self.completed.emit(ok,failed,self.abort)
 
 class FullInventoryWorker(QThread):
@@ -1283,6 +1292,9 @@ class Main(QMainWindow):
         self.upgrade_log.setMinimumHeight(100);self.upgrade_log.setMaximumHeight(170)
         self.upgrade_panel_layout.addWidget(self.upgrade_log)
         commands=hbox()
+        self.retry_failed_btn=button('Başarısızları yeniden dene',self.retry_failed_upgrades)
+        self.retry_failed_btn.setEnabled(False)
+        commands.addWidget(self.retry_failed_btn)
         self.upgrade_cancel_btn=button('Durdur',self.cancel_upgrade)
         self.upgrade_cancel_btn.setEnabled(False);commands.addWidget(self.upgrade_cancel_btn)
         self.upgrade_toggle_btn=button('Ayrıntıları gizle',self.toggle_upgrade_details)
@@ -1395,13 +1407,32 @@ class Main(QMainWindow):
         self.upgrade_stage_label.setText('Başlatılıyor · aşama yüzdeleri tahminidir')
         self.upgrade_log.clear()
         self.upgrade_cancel_btn.setEnabled(True)
+        self.retry_failed_btn.setEnabled(False)
         self._upgrade_total=len(ids);self._upgrade_stage_percent=0;self._upgrade_current=0
         self.upgrade_worker=UpgradeWorker(ids)
         self.upgrade_worker.output.connect(self.upgrade_log.append)
         self.upgrade_worker.output.connect(self.on_upgrade_output)
         self.upgrade_worker.progress.connect(self.on_upgrade_progress)
+        self.upgrade_worker.failures.connect(self.record_upgrade_failures)
         self.upgrade_worker.completed.connect(self.upgrade_finished)
         self.set_upgrade_busy(True);self.upgrade_worker.start()
+
+    def record_upgrade_failures(self,package_ids):
+        self.last_failed_upgrades=list(dict.fromkeys(package_ids))
+        self.retry_failed_btn.setEnabled(bool(self.last_failed_upgrades))
+
+    def retry_failed_upgrades(self):
+        if self.upgrade_worker and self.upgrade_worker.isRunning():
+            return
+        previous=getattr(self,'last_failed_upgrades',[])
+        available={item['id'] for item in getattr(self,'available_upgrades',[])}
+        valid=[pid for pid in previous if pid in available]
+        if not valid:
+            QMessageBox.information(self,'Yeniden deneme',
+                'Başarısız paketler güncel tarama listesinde yok. Önce güncellemeleri tekrar tara.')
+            return
+        self.selected_upgrades=set(valid)
+        self.preview_upgrade()
 
     def toggle_upgrade_details(self):
         shown=not self.upgrade_log.isVisible()
@@ -1438,7 +1469,7 @@ class Main(QMainWindow):
         self.upgrade_stage_label.setText('Durduruldu' if aborted else ('Tamamlandı' if not failed else 'Bazı paketler başarısız'))
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
-            fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'type':'upgrade','success':ok,'failure':failed,'cancelled':aborted,'packages':self.upgrade_worker.ids},ensure_ascii=False)+'\n')
+            fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'type':'upgrade','success':ok,'failure':failed,'cancelled':aborted,'packages':self.upgrade_worker.ids,'failed_packages':getattr(self,'last_failed_upgrades',[])},ensure_ascii=False)+'\n')
         self.set_upgrade_busy(False)
         self.refresh_dashboard()
         self.upgrade_status.setText('Güncelleme tamamlandı; güncelleme listesi yeniden taranıyor…')
