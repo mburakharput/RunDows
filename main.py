@@ -1777,46 +1777,59 @@ class Main(QMainWindow):
         self.title(l,'Sürücü Merkezi','Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.')
         row=hbox();self.devices_scan_btn=button('Donanımı tara / yenile',self.scan_devices,True);row.addWidget(self.devices_scan_btn)
         row.addWidget(button('Aygıt ayrıntıları',self.focus_device_details));row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
-        l.addWidget(label('Donanım ve Aygıtlar',17,True))
+        self.driver_sections=QStackedWidget()
+        l.addWidget(self.driver_sections)
+        device_page=QWidget();device_layout=vbox(8);device_page.setLayout(device_layout)
+        package_page=QWidget();package_layout=vbox(8);package_page.setLayout(package_layout)
+        backup_page=QWidget();backup_layout=vbox(8);backup_page.setLayout(backup_layout)
+        self.driver_sections.addWidget(device_page)
+        self.driver_sections.addWidget(package_page)
+        self.driver_sections.addWidget(backup_page)
+        device_layout.addWidget(label('Donanım ve Aygıtlar',17,True))
         filters=hbox();self.device_search=QLineEdit();self.device_search.setPlaceholderText('Aygıt adı, üretici veya donanım kimliği ara...');self.device_search.textChanged.connect(self.render_devices);filters.addWidget(self.device_search,1)
-        self.device_problem_filter=QCheckBox('Yalnızca sorunlu aygıtlar');self.device_problem_filter.toggled.connect(self.render_devices);filters.addWidget(self.device_problem_filter);l.addLayout(filters)
-        self.device_summary=label('Henüz tarama yapılmadı. “Donanımı tara / yenile” düğmesini kullan.',11,muted=True);l.addWidget(self.device_summary)
+        self.device_problem_filter=QCheckBox('Yalnızca sorunlu aygıtlar');self.device_problem_filter.toggled.connect(self.render_devices);filters.addWidget(self.device_problem_filter);device_layout.addLayout(filters)
+        self.device_summary=label('Henüz tarama yapılmadı. “Donanımı tara / yenile” düğmesini kullan.',11,muted=True);device_layout.addWidget(self.device_summary)
         self.device_table=QTableWidget(0,5);self.device_table.setHorizontalHeaderLabels(['Aygıt','Aygıt türü','Üretici','Durum','Windows sınıfı'])
         self.device_table.verticalHeader().hide();self.device_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.device_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.device_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         self.device_table.setColumnWidth(1,175);self.device_table.setColumnWidth(2,155);self.device_table.setColumnWidth(3,100);self.device_table.setColumnWidth(4,110)
-        self.device_table.setMinimumHeight(280);self.device_table.itemSelectionChanged.connect(self.show_device_details);l.addWidget(self.device_table)
-        self.device_details=QTextEdit();self.device_details.setReadOnly(True);self.device_details.setPlaceholderText('Aygıt seçildiğinde bilgileri burada gösterilir.');self.device_details.setMaximumHeight(135);l.addWidget(self.device_details)
-        acts=hbox();acts.addWidget(button('Seçili aygıtı Catalog’da ara',self.open_selected_device_catalog));acts.addWidget(button('Üretici desteği',self.open_selected_device_support));acts.addStretch();l.addLayout(acts)
+        self.device_table.setMinimumHeight(280);self.device_table.itemSelectionChanged.connect(self.show_device_details);device_layout.addWidget(self.device_table)
+        self.device_details=QTextEdit();self.device_details.setReadOnly(True);self.device_details.setPlaceholderText('Aygıt seçildiğinde bilgileri burada gösterilir.');self.device_details.setMaximumHeight(135);device_layout.addWidget(self.device_details)
+        acts=hbox();acts.addWidget(button('Seçili aygıtı Catalog’da ara',self.open_selected_device_catalog));acts.addWidget(button('Üretici desteği',self.open_selected_device_support));acts.addStretch();device_layout.addLayout(acts)
         self.device_records=[];self.visible_device_records=[];self.devices_worker=None
 
-        l.addWidget(label('Sürücü Paketleri',17,True))
-        self.driver_packages_summary=label('Paketleri görüntülemek için “Sürücü paketlerini listele” düğmesini kullan.',11,muted=True);l.addWidget(self.driver_packages_summary)
+        package_layout.addWidget(label('Sürücü Paketleri',17,True))
+        self.driver_packages_summary=label('Paketleri görüntülemek için “Sürücü paketlerini listele” düğmesini kullan.',11,muted=True);package_layout.addWidget(self.driver_packages_summary)
         self.driver_packages_table=QTableWidget(0,6)
         self.driver_packages_table.setHorizontalHeaderLabels(['Yayımlanan INF','Özgün INF','Sağlayıcı','Sınıf','Tarih','Sürüm'])
         self.driver_packages_table.verticalHeader().hide()
         self.driver_packages_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.driver_packages_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         self.driver_packages_table.horizontalHeader().setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch)
-        self.driver_packages_table.setMinimumHeight(210);l.addWidget(self.driver_packages_table)
+        self.driver_packages_table.setMinimumHeight(210);package_layout.addWidget(self.driver_packages_table)
         self.driver_packages_output=QTextEdit();self.driver_packages_output.setReadOnly(True)
         self.driver_packages_output.setPlaceholderText('Sürücü paketlerinin ham çıktısı burada gösterilir.')
-        self.driver_packages_output.setMaximumHeight(120);l.addWidget(self.driver_packages_output)
-        l.addWidget(label('Yerel Sürücü Yedeği • INF İnceleme',17,True))
-        self.driver_backup_summary=label('“Yedekleri incele / geri yükle” ile bir klasör seç.',11,muted=True);l.addWidget(self.driver_backup_summary)
+        self.driver_packages_output.setMaximumHeight(120);package_layout.addWidget(self.driver_packages_output)
+        backup_layout.addWidget(label('Yerel Sürücü Yedeği • INF İnceleme',17,True))
+        self.driver_backup_summary=label('“Yedekleri incele / geri yükle” ile bir klasör seç.',11,muted=True);backup_layout.addWidget(self.driver_backup_summary)
         self.driver_backup_table=QTableWidget(0,3);self.driver_backup_table.setHorizontalHeaderLabels(['INF dosyası','Boyut','Donanım kimlikleri'])
         self.driver_backup_table.verticalHeader().hide()
         self.driver_backup_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.driver_backup_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.driver_backup_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
-        self.driver_backup_table.setMinimumHeight(170);l.addWidget(self.driver_backup_table)
-        self.driver_backup_info=QTextEdit();self.driver_backup_info.setReadOnly(True);self.driver_backup_info.setMaximumHeight(110);l.addWidget(self.driver_backup_info)
+        self.driver_backup_table.setMinimumHeight(170);backup_layout.addWidget(self.driver_backup_table)
+        self.driver_backup_info=QTextEdit();self.driver_backup_info.setReadOnly(True);self.driver_backup_info.setMaximumHeight(110);backup_layout.addWidget(self.driver_backup_info)
         self.driver_backup_table.itemSelectionChanged.connect(self.update_driver_backup_info)
-        backup_actions=hbox();backup_actions.addWidget(button('Seçili INF uyumluluğunu denetle / yükle',self.restore_selected_driver_backup,True));backup_actions.addStretch();l.addLayout(backup_actions)
+        backup_actions=hbox();backup_actions.addWidget(button('Seçili INF uyumluluğunu denetle / yükle',self.restore_selected_driver_backup,True));backup_actions.addStretch();backup_layout.addLayout(backup_actions)
         self.driver_backup_records=[];self.driver_backup_root=None
+        self.driver_sections.setCurrentIndex(0)
+
+    def show_driver_section(self,index):
+        self.driver_sections.setCurrentIndex(index)
 
     def focus_device_details(self):
+        self.show_driver_section(0)
         self.device_search.setFocus()
         self.device_summary.setText('Aygıt listesinde bir satır seç; ayrıntılar hemen altında gösterilir.')
 
@@ -1836,6 +1849,7 @@ class Main(QMainWindow):
         worker.start()
 
     def scan_devices(self):
+        self.show_driver_section(0)
         if self.devices_worker and self.devices_worker.isRunning():
             self.device_summary.setText('Donanım taraması devam ediyor…');return
         self.devices_scan_btn.setEnabled(False)
@@ -1913,6 +1927,7 @@ class Main(QMainWindow):
     def open_driver_catalog(self):
         QDesktopServices.openUrl(QUrl('https://www.catalog.update.microsoft.com/'))
     def inspect_drivers(self):
+        self.show_driver_section(1)
         self.driver_packages_table.setRowCount(0)
         self.driver_packages_output.clear()
         def display(data):
@@ -1928,6 +1943,7 @@ class Main(QMainWindow):
         self.run_driver_inline('Sürücü paketleri taraması',driver_inventory,(),display)
 
     def backup_drivers(self):
+        self.show_driver_section(1)
         dest=QFileDialog.getExistingDirectory(self,'Sürücü yedek klasörü',str(Path.home()))
         if not dest:return
         if QMessageBox.question(self,'Sürücü yedeği',f'PnPUtil üçüncü taraf sürücü paketlerini buraya kopyalayacak:\n{dest}\n\nYönetici izni gerekebilir. Devam edilsin mi?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
@@ -1937,6 +1953,7 @@ class Main(QMainWindow):
         self.run_driver_inline('Sürücü yedeği',export_drivers,(Path(dest),),done)
 
     def review_driver_backup(self):
+        self.show_driver_section(2)
         folder=QFileDialog.getExistingDirectory(self,'Sürücü yedeği klasörünü seç',str(Path.home()))
         if not folder:return
         if getattr(self,'backup_inspection_worker',None) and self.backup_inspection_worker.isRunning():
