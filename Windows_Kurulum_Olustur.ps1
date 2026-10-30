@@ -2,7 +2,8 @@
 param([switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$version = '0.9.28'
+$releaseConfig = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-config.json') -Raw | ConvertFrom-Json
+$version = [string]$releaseConfig.version
 if (-not (Get-Command py -ErrorAction SilentlyContinue)) { throw 'Python launcher (py) gerekli. Python 3.12, 3.13 veya 3.14 kurun.' }
 $python = $null
 foreach ($v in @('3.12','3.13','3.14')) {
@@ -21,10 +22,15 @@ if (-not $SkipTests) {
   & $exe -m pytest tests -q
   if ($LASTEXITCODE -ne 0) { throw 'Testler basarisiz. Kurulum paketine devam edilmiyor.' }
 }
-& $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --add-data 'assets;assets' main.py
+& $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --add-data 'assets;assets' --collect-all nacl main.py
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller derlemesi basarisiz.' }
-$iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-if (-not (Test-Path $iscc)) { throw 'Inno Setup 6 bulunamadi. https://jrsoftware.org/isinfo.php adresinden kurun.' }
+$locations = @(
+  (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
+  (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+  (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
+)
+$iscc = $locations | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $iscc) { throw 'Inno Setup 6 bulunamadi. https://jrsoftware.org/isinfo.php adresinden kurun.' }
 & $iscc "/DAppVersion=$version" 'installer\rundows.iss'
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup derlemesi basarisiz.' }
 Write-Host "KURULUM HAZIR: $PSScriptRoot\output\RunDows-$version-Setup-x64.exe" -ForegroundColor Green
