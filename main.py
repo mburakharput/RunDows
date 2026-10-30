@@ -1916,17 +1916,30 @@ class Main(QMainWindow):
     def review_driver_backup(self):
         folder=QFileDialog.getExistingDirectory(self,'Sürücü yedeği klasörünü seç',str(Path.home()))
         if not folder:return
+        if getattr(self,'backup_inspection_worker',None) and self.backup_inspection_worker.isRunning():
+            QMessageBox.information(self,'Sürücü yedeği','Önceki yedek incelemesi devam ediyor.')
+            return
         root=Path(folder)
-        try:records=[inspect_inf(p,root) for p in list_backup_infs(root)]
-        except (OSError,ValueError) as exc:
-            self.driver_backup_summary.setText('Yedek incelenemedi: '+str(exc));return
-        self.driver_backup_root=root;self.driver_backup_records=records
-        table=self.driver_backup_table;table.setRowCount(len(records))
-        for i,entry in enumerate(records):
-            for j,value in enumerate((entry['relative'],f"{entry['size']//1024} KB",', '.join(entry['hardware_ids'][:2]) or 'Tanımlanamıyor')):
-                table.setItem(i,j,QTableWidgetItem(str(value)))
-        self.driver_backup_summary.setText(f'{len(records)} INF paketi • {folder}')
-        self.driver_backup_info.setPlainText('Detayları görmek için bir INF dosyası seçin.')
+        self.driver_backup_summary.setText('Sürücü yedeği arka planda inceleniyor…')
+        def inspect_folder():
+            return [inspect_inf(p,root) for p in list_backup_infs(root)]
+        worker=TaskWorker(inspect_folder)
+        self.backup_inspection_worker=worker
+        def completed(records):
+            self.driver_backup_root=root;self.driver_backup_records=records
+            table=self.driver_backup_table;table.setRowCount(len(records))
+            for i,entry in enumerate(records):
+                for j,value in enumerate((entry['relative'],f"{entry['size']//1024} KB",', '.join(entry['hardware_ids'][:2]) or 'Tanımlanamıyor')):
+                    table.setItem(i,j,QTableWidgetItem(str(value)))
+            self.driver_backup_summary.setText(f'{len(records)} INF paketi • {folder}')
+            self.driver_backup_info.setPlainText('Detayları görmek için bir INF dosyası seçin.')
+        def failed(message):
+            self.driver_backup_summary.setText('Yedek incelenemedi: '+message[:250])
+            QMessageBox.warning(self,'Sürücü yedeği incelenemedi',message)
+        worker.succeeded.connect(completed)
+        worker.failed.connect(failed)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
 
     def selected_driver_backup(self):
         row=self.driver_backup_table.currentRow()
