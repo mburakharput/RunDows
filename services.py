@@ -72,6 +72,9 @@ FRIENDLY_APPX_NAMES = {
     'microsoftwindows.client.webexperience': 'Windows Web Experience Pack',
     'microsoftwindows.crossdevice': 'Windows Cross Device Experience',
     'winrar.shellextension': 'WinRAR Shell Extension',
+    'adobeacrobatdccoreapp': 'Adobe Acrobat Core',
+    'microsoft.windows.cbspreview': 'Windows CBS Preview',
+    'windows.printdialog': 'Windows Print Dialog',
 }
 
 def display_installed_publisher(item):
@@ -130,11 +133,13 @@ def installed_display_sort_key(item):
     """Sort by the name shown to users, with Turkish letters grouped naturally."""
     import unicodedata
     value=display_installed_name(item).strip()
+    # Unidentified GUID package names are identifiers, not alphabetic app names.
+    unidentified=bool(re.fullmatch(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',value))
     order={'ç':'c~','ğ':'g~','ı':'i','i':'i~','ö':'o~','ş':'s~','ü':'u~'}
     folded=''.join(order.get(c,c) for c in value.lower())
     folded=unicodedata.normalize('NFKD',folded)
     folded=''.join(c for c in folded if not unicodedata.combining(c))
-    return (folded, value.casefold(), str(item.get('package_full_name') or item.get('id') or '').casefold())
+    return (1 if unidentified else 0, folded, value.casefold(), str(item.get('package_full_name') or item.get('id') or '').casefold())
 
 
 def possible_duplicate_names(items):
