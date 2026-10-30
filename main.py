@@ -143,6 +143,9 @@ def parse_driver_package_output(output):
         'original': ('original name', 'özgün ad', 'orijinal ad'),
         'provider': ('provider name', 'sağlayıcı adı', 'sağlayıcı'),
         'class': ('class name', 'sınıf adı', 'sınıf'),
+        'version': ('driver version', 'sürücü sürümü', 'sürüm'),
+        'date': ('driver date', 'sürücü tarihi', 'tarih'),
+        'date_version': ('driver date and version', 'sürücü tarihi ve sürümü', 'sürücü tarihi ve sürüm', 'driver date and version'),
     }
     records=[]; entry={}
     for line in output.replace('\r','').split('\n'):
@@ -156,7 +159,13 @@ def parse_driver_package_output(output):
         if not field:continue
         if field=='published' and entry.get('published'):
             records.append(entry);entry={}
-        entry[field]=value
+        if field=='date_version':
+            entry['date_version']=value
+            found=re.search(r'(?<!\d)(\d+(?:\.\d+){2,})(?!\d)',value)
+            if found:entry['version']=found.group(1)
+            entry['date']=value.replace(found.group(1),'').strip(' ,;') if found else value
+        else:
+            entry[field]=value
     if entry.get('published'):records.append(entry)
     return records
 
@@ -1779,8 +1788,8 @@ class Main(QMainWindow):
 
         l.addWidget(label('Sürücü Paketleri',17,True))
         self.driver_packages_summary=label('Paketleri görüntülemek için “Sürücü paketlerini listele” düğmesini kullan.',11,muted=True);l.addWidget(self.driver_packages_summary)
-        self.driver_packages_table=QTableWidget(0,4)
-        self.driver_packages_table.setHorizontalHeaderLabels(['Yayımlanan INF','Özgün INF','Sağlayıcı','Sınıf'])
+        self.driver_packages_table=QTableWidget(0,6)
+        self.driver_packages_table.setHorizontalHeaderLabels(['Yayımlanan INF','Özgün INF','Sağlayıcı','Sınıf','Tarih','Sürüm'])
         self.driver_packages_table.verticalHeader().hide()
         self.driver_packages_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.driver_packages_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
@@ -1906,7 +1915,7 @@ class Main(QMainWindow):
             entries=parse_driver_package_output(data)
             self.driver_packages_table.setRowCount(len(entries))
             for index, entry in enumerate(entries):
-                for col, key in enumerate(('published','original','provider','class')):
+                for col, key in enumerate(('published','original','provider','class','date','version')):
                     self.driver_packages_table.setItem(index,col,QTableWidgetItem(entry.get(key,'—')))
             self.driver_packages_summary.setText(
                 f'{len(entries)} sürücü paketi listelendi.' if entries else
