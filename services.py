@@ -115,7 +115,7 @@ def installed_program_inventory():
                               'display_icon':read(sub,'DisplayIcon'),
                               'uninstall_string':read(sub,'UninstallString'),
                               'system':system}
-                        key=(name.casefold(),item['version'].casefold(),item['publisher'].casefold())
+                        key=('registry',name.casefold(),item['version'].casefold(),item['publisher'].casefold())
                         entries.setdefault(key,item)
     ps=shutil.which('powershell.exe') or shutil.which('powershell')
     if ps:
@@ -134,7 +134,7 @@ def installed_program_inventory():
                     ver=str(item.get('Version','')).strip()
                     publisher=str(item.get('Publisher','')).strip()
                     system=any(item.get(k) is True for k in ('NonRemovable','IsFramework','IsResourcePackage'))
-                    entries.setdefault((name.casefold(),ver.casefold(),publisher.casefold()),
+                    entries.setdefault(('appx',str(item.get('PackageFullName') or name).casefold()),
                         {'name':name,'version':ver,'publisher':publisher,
                          'source':'Microsoft Store / Appx','id':name,'system':system,
                          'package_full_name':str(item.get('PackageFullName') or '')})
