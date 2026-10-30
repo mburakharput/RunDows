@@ -1154,7 +1154,7 @@ class Main(QMainWindow):
         if self.installer_mode=='Bilgisayarımda Yüklü Programlar':self.render_installed_inventory()
 
     def render_installed_inventory(self):
-        from services import filter_installed_inventory, installed_source_kind, display_installed_name, possible_duplicate_names
+        from services import filter_installed_inventory, installed_source_kind, display_installed_name, display_installed_publisher, possible_duplicate_names
         term=self.search.text().strip().casefold()
         items=filter_installed_inventory(self.installed_inventory,self.installed_source_filter,term)
         self.visible_installed_inventory=items
@@ -1169,7 +1169,9 @@ class Main(QMainWindow):
             name.setToolTip('Olası tekrar: kaldırmadan önce kayıtları karşılaştırın.' if similar else p.get('name',''))
             name.setIcon(installed_program_icon(p))
             self.catalog.setItem(row,2,name)
-            self.catalog.setItem(row,3,QTableWidgetItem(p.get('publisher','')))
+            publisher_item=QTableWidgetItem(display_installed_publisher(p))
+            publisher_item.setToolTip(p.get('publisher',''))
+            self.catalog.setItem(row,3,publisher_item)
             self.catalog.setItem(row,4,QTableWidgetItem(p.get('version','')))
             kind=installed_source_kind(p)
             group={'system':'Korunan / gizli kayıt','store':'Microsoft Store / Appx','desktop':'Masaüstü kaydı'}[kind]
