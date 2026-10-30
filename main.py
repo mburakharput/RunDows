@@ -161,7 +161,8 @@ def parse_driver_package_output(output):
             records.append(entry);entry={}
         if field=='date_version':
             entry['date_version']=value
-            found=re.search(r'(?<!\d)(\d+(?:\.\d+){2,})(?!\d)',value)
+            matches=list(re.finditer(r'(?<!\d)(\d+(?:\.\d+){2,})(?!\d)',value))
+            found=matches[-1] if matches else None
             if found:entry['version']=found.group(1)
             entry['date']=value.replace(found.group(1),'').strip(' ,;') if found else value
         elif field=='version' and re.search(r'\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}',value):
