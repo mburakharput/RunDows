@@ -6,7 +6,7 @@ TREE = ast.parse(SOURCE)
 
 
 def test_installer_enter_starts_real_search():
-    assert 'self.search.returnPressed.connect(self.search_winget)' in SOURCE
+    assert "self.search.returnPressed.connect(lambda: self.search_winget() if self.installer_mode=='Arama Sonuçları' else self.refresh_catalog())" in SOURCE
 
 
 def test_updates_enter_triggers_handler():
