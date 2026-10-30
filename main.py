@@ -1751,7 +1751,11 @@ class Main(QMainWindow):
             QMessageBox.warning(self, heading + ' başarısız', message)
         worker.succeeded.connect(completed)
         worker.failed.connect(failed)
-        worker.finished.connect(worker.deleteLater)
+        def finished():
+            self._backup_inspection_busy=False
+            self.backup_inspection_worker=None
+            worker.deleteLater()
+        worker.finished.connect(finished)
         worker.start()
         dialog.open()  # Non-blocking dialog keeps event loop responsive.
 
@@ -1834,8 +1838,9 @@ class Main(QMainWindow):
         self.device_summary.setText('Aygıt listesinde bir satır seç; ayrıntılar hemen altında gösterilir.')
 
     def run_driver_inline(self, heading, operation, args, on_success):
-        if getattr(self,'_driver_inline_task',None) and self._driver_inline_task.isRunning():
+        if getattr(self,'_driver_inline_busy',False):
             self.driver_packages_summary.setText('Bir sürücü işlemi hâlâ devam ediyor.');return
+        self._driver_inline_busy=True
         self.driver_packages_summary.setText(heading+' devam ediyor…')
         worker=TaskWorker(operation,*args)
         self._driver_inline_task=worker
@@ -1845,13 +1850,18 @@ class Main(QMainWindow):
             on_success(result)
         def failed(message):
             self.driver_packages_summary.setText(heading+' başarısız: '+message[:240])
-        worker.succeeded.connect(completed);worker.failed.connect(failed);worker.finished.connect(worker.deleteLater)
+        def finished():
+            self._driver_inline_busy=False
+            self._driver_inline_task=None
+            worker.deleteLater()
+        worker.succeeded.connect(completed);worker.failed.connect(failed);worker.finished.connect(finished)
         worker.start()
 
     def scan_devices(self):
         self.show_driver_section(0)
-        if self.devices_worker and self.devices_worker.isRunning():
+        if getattr(self,'_devices_scan_busy',False):
             self.device_summary.setText('Donanım taraması devam ediyor…');return
+        self._devices_scan_busy=True
         self.devices_scan_btn.setEnabled(False)
         self.device_summary.setText('Windows aygıtları arka planda yeniden taranıyor…')
         worker=TaskWorker(device_inventory)
@@ -1864,6 +1874,8 @@ class Main(QMainWindow):
             self.device_summary.setText('Aygıt taraması başarısız: '+message[:250])
             QMessageBox.warning(self,'Donanım taraması başarısız',message)
         def finished():
+            self._devices_scan_busy=False
+            self.devices_worker=None
             self.devices_scan_btn.setEnabled(True)
             worker.deleteLater()
         worker.succeeded.connect(completed);worker.failed.connect(failed);worker.finished.connect(finished)
@@ -1956,9 +1968,10 @@ class Main(QMainWindow):
         self.show_driver_section(2)
         folder=QFileDialog.getExistingDirectory(self,'Sürücü yedeği klasörünü seç',str(Path.home()))
         if not folder:return
-        if getattr(self,'backup_inspection_worker',None) and self.backup_inspection_worker.isRunning():
+        if getattr(self,'_backup_inspection_busy',False):
             QMessageBox.information(self,'Sürücü yedeği','Önceki yedek incelemesi devam ediyor.')
             return
+        self._backup_inspection_busy=True
         root=Path(folder)
         self.driver_backup_summary.setText('Sürücü yedeği arka planda inceleniyor…')
         def inspect_folder():
