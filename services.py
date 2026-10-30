@@ -91,6 +91,21 @@ def protected_appx(item):
                             'microsoft.desktopappinstaller'))
 
 
+def readable_system_package_name(name):
+    """Format known Microsoft component IDs without claiming an unverified app title."""
+    value=str(name or '').strip()
+    lower=value.casefold()
+    prefixes=('microsoft.windows.', 'microsoft.')
+    prefix=next((x for x in prefixes if lower.startswith(x)), None)
+    if prefix is None:
+        return value
+    component=value[len(prefix):]
+    if not component or not re.fullmatch(r'[A-Za-z0-9._-]{3,120}', component):
+        return value
+    formatted=re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])', ' ', component.replace('.', ' · '))
+    return ('Windows bileşeni · ' if prefix=='microsoft.windows.' else 'Microsoft bileşeni · ')+formatted
+
+
 def display_installed_name(item):
     """A display-only Appx alias; never replace package identity used for removal."""
     original=str(item.get('name') or '').strip()
@@ -98,7 +113,7 @@ def display_installed_name(item):
         return original
     return (str(item.get('display_name') or '').strip()
             or FRIENDLY_APPX_NAMES.get(original.casefold())
-            or original)
+            or readable_system_package_name(original))
 
 
 def possible_duplicate_names(items):
@@ -198,6 +213,8 @@ def installed_program_inventory():
         # Start Menu names are user-facing; Get-AppxPackage.Name is a technical ID.
         # Match on PackageFamilyName, never on a guessed substring of the app name.
         command=(
+            '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); '
+            '$OutputEncoding=[Console]::OutputEncoding; '
             '$start=@{}; '
             'Get-StartApps | ForEach-Object { '
             '  $family=($_.AppID -split "!",2)[0]; '
