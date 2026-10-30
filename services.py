@@ -556,7 +556,7 @@ def enrich_devices_from_powershell(devices):
     ps=shutil.which('powershell.exe') or shutil.which('powershell')
     if not ps or not devices:
         return devices
-    # One bulk query: per-device Get-PnpDeviceProperty calls can stall scans.
+    # One bulk query avoids slow per-device property lookups.
     command=(
         '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); '
         '$OutputEncoding=[Console]::OutputEncoding; '
