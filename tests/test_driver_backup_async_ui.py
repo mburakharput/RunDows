@@ -14,7 +14,10 @@ def test_driver_backup_scans_in_background_worker():
     assert 'worker.succeeded.connect(completed)' in body
     assert 'worker.failed.connect(failed)' in body
     assert 'worker.start()' in body
-    assert 'backup_inspection_worker.isRunning()' in body
+    assert "getattr(self, '_backup_inspection_busy', False)" in body
+    assert 'self._backup_inspection_busy = False' in body
+    assert 'self.backup_inspection_worker = None' in body
+    assert 'backup_inspection_worker.isRunning()' not in body
 
 
 def test_driver_backup_keeps_confirmed_local_files_only():
