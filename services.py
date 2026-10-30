@@ -538,6 +538,15 @@ def device_type_label(device):
         return 'Sistem / sanal aygıt (tahmini)'
     return f'Diğer ({cls})' if cls else 'Türü bilinmiyor'
 
+def display_device_name(device):
+    """Show a descriptive label for Windows' synthetic root node, not a fake device."""
+    name=str(device.get('name') or '').strip()
+    instance=str(device.get('instance_id') or '').upper()
+    if instance == 'HTREE\\ROOT\\0' and (not name or name.upper() == instance):
+        return 'Windows donanım ağacı (kök düğüm)'
+    return name or str(device.get('instance_id') or '')
+
+
 def enrich_devices_from_powershell(devices):
     """Use Windows PnP friendly names when PnPUtil provides only device IDs.
 
