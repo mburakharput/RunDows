@@ -1989,9 +1989,13 @@ class Main(QMainWindow):
         def failed(message):
             self.driver_backup_summary.setText('Yedek incelenemedi: '+message[:250])
             QMessageBox.warning(self,'Sürücü yedeği incelenemedi',message)
+        def finished():
+            self._backup_inspection_busy=False
+            self.backup_inspection_worker=None
+            worker.deleteLater()
         worker.succeeded.connect(completed)
         worker.failed.connect(failed)
-        worker.finished.connect(worker.deleteLater)
+        worker.finished.connect(finished)
         worker.start()
 
     def selected_driver_backup(self):
