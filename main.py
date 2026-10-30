@@ -1780,7 +1780,7 @@ class Main(QMainWindow):
     def drivers(self,l):
         self.title(l,'Sürücü Merkezi','Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.')
         row=hbox();self.devices_scan_btn=button('Donanımı tara / yenile',self.scan_devices,True);row.addWidget(self.devices_scan_btn)
-        row.addWidget(button('Aygıt ayrıntıları',self.focus_device_details));row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
+        row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
         self.driver_sections=QStackedWidget()
         l.addWidget(self.driver_sections)
         device_page=QWidget();device_layout=vbox(8);device_page.setLayout(device_layout)
