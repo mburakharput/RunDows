@@ -886,9 +886,20 @@ class Main(QMainWindow):
         ordered=sorted(self.operation_center.items,key=lambda item:(item.state not in ('running','cancelling'),item.state!='queued',-item.id))
         table.setRowCount(len(ordered))
         for row,item in enumerate(ordered):
-            for col,value in enumerate((item.name,item.stage,str(item.percent)+'%',state_label(item.state,self.language))):
+            progress_text = '—' if item.state == 'queued' else str(item.percent) + '%'
+            for col,value in enumerate((item.name,item.stage,progress_text,state_label(item.state,self.language))):
                 cell=QTableWidgetItem(str(value))
-                if col==0:cell.setData(Qt.ItemDataRole.UserRole,item.id)
+                if col==0:
+                    cell.setData(Qt.ItemDataRole.UserRole,item.id)
+                    cell.setToolTip(item.name)
+                elif col==1:
+                    cell.setToolTip(item.stage)
+                elif col==3:
+                    cell.setToolTip(state_label(item.state,self.language))
+                    if item.state in ('failed','cancelled','cancelling'):
+                        font=cell.font()
+                        font.setBold(True)
+                        cell.setFont(font)
                 table.setItem(row,col,cell)
             if old_id==item.id:table.setCurrentCell(row,0)
         self.refresh_operation_details()
