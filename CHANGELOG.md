@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Manuel GitHub Actions paketlemesi ile yerel Windows paketlemesi aynı doğrulamalı betiği kullanıyor; simge, sürüm bilgisi, PyNaCl/cffi ve Inno Setup kontrolleri ortaklaştırıldı.
+- Action çalıştırma isteğindeki sürüm, kaynak kod ve `release-config.json` sürümüyle eşleşmezse paketleme durduruluyor. Yayın otomatik başlamıyor.
+
+
 - Kesilen veya eksik kalan güncelleme indirmeleri artık kısmi EXE dosyası bırakmıyor; bildirilen Content-Length ile alınan bayt sayısı eşleşmek zorunda. Ağ kesintisi ve dosya temizliği için testler eklendi.
 
 
