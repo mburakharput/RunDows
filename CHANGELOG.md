@@ -1,5 +1,8 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Gerçek Qt penceresinde çalışan iş parçacığı varken kapanışın engellendiğini, işlem bitince kapanışın mümkün olduğunu ve worker referansının erken kaybolmadığını doğrulayan testler eklendi.
+
+
 - Uygulama içi güncelleme kurulumu başlatıldığında uygulamanın QThread sonuç sinyali içinden erken kapanması önlendi; kapanış güncelleme worker'ının `finished` sinyalinden sonrasına ertelendi.
 - Güncelleme teslim akışında QThread yaşam döngüsüne yönelik regresyon testi eklendi.
 
