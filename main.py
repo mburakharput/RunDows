@@ -1491,6 +1491,7 @@ class Main(QMainWindow):
         self.upgrade_log.clear()
         self.upgrade_cancel_btn.setEnabled(True)
         self.retry_failed_btn.setEnabled(False)
+        self.last_failed_upgrades=[]
         self._upgrade_total=len(ids);self._upgrade_stage_percent=0;self._upgrade_current=0
         self.upgrade_worker=UpgradeWorker(ids)
         self.upgrade_worker.output.connect(self.upgrade_log.append)
