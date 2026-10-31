@@ -1,0 +1,44 @@
+"""RunDows shared operation state: queue, results, redacted diagnostics."""
+from operation_center import OperationCenter, redact
+
+def test_queue_and_results():
+    center=OperationCenter()
+    a=center.add("install","A")
+    b=center.add("upgrade","B")
+    assert [x.state for x in center.items]==["queued","queued"]
+    assert center.update(a,state="running",stage="Downloading",percent=25)
+    assert center.update(a,state="success",percent=100,exit_code=0)
+    assert center.update(b,state="cancelled",stage="Stopped")
+    assert not center.update(a,state="running")
+    assert [x.state for x in center.items]==["success","cancelled"]
+    assert "Çıkış kodu: 0" in center.details(a)
+
+def test_diagnostics_redact_sensitive_values():
+    c=OperationCenter()
+    task=c.add("install","install")
+    c.log(task,"Authorization: Bearer abc123 password=secret token:1234 api_key=abcd")
+    log=c.details(task)
+    for secret in ("abc123","secret","1234","abcd"):
+        assert secret not in log
+    assert "REDACTED" in log
+    assert "Bearer [REDACTED]" in redact("Bearer abc123")
+
+def test_bounded_history_and_logs():
+    c=OperationCenter(max_history=2,max_log_lines=2)
+    one=c.add("install","one")
+    c.update(one,state="success")
+    c.add("upgrade","two")
+    last=c.add("driver","three")
+    assert [x.name for x in c.items]==["two","three"]
+    for line in ("one","two","three"):
+        c.log(last,line)
+    assert c.get(last).logs==["two","three"]
+
+def test_percent_bounded_and_unknown_id_ignored():
+    c=OperationCenter()
+    task=c.add("install","test")
+    assert not c.update(999,state="success")
+    c.update(task,percent=200)
+    assert c.get(task).percent==100
+    c.update(task,percent=-10)
+    assert c.get(task).percent==0
