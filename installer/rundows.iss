@@ -6,7 +6,11 @@
 AppId={{E1480BF4-3A9A-459A-A76B-9CA100A91FA2}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=RunDows
+AppPublisher=mburakharput
+AppPublisherURL=https://github.com/mburakharput
+VersionInfoCompany=mburakharput
+VersionInfoDescription=RunDows Windows Kurulum Paketi
+VersionInfoProductName=RunDows
 AppVerName=RunDows {#AppVersion}
 DefaultDirName={localappdata}\Programs\RunDows
 DefaultGroupName=RunDows
