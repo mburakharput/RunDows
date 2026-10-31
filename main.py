@@ -1482,7 +1482,7 @@ class Main(QMainWindow):
         try:
             subprocess.Popen(cmd,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             operation_id=self.operation_begin('uninstall',item['name'])
-            self.operation_center.update(operation_id,stage='Kaldırıcı açıldı; sonuç Windows üzerinden doğrulanmalı')
+            self.operation_center.update(operation_id,state='launched',stage='Kaldırıcı açıldı; sonuç Windows üzerinden doğrulanmalı')
             self.refresh_operations()
             save_event('uninstall','Başlatıldı',item['name'])
             self.installed_note.setText('Kaldırıcı başlatıldı. İşlem bittikten sonra Listeyi yenile düğmesine basın.')
