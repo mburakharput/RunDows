@@ -159,11 +159,52 @@ EN.update({
     "RunDows arayüz dili Türkçedir.": "RunDows is available in Turkish and English.",
 })
 
+EN.update({
+"Gerekli program önerileri, bilgisayarındaki gerçek yüklü uygulamalar ve çevrimiçi arama sonuçları ayrı gösterilir.":"Recommended apps, installed software and online search results are shown separately.",
+"Gerekli Programlar":"Recommended Apps",
+"Bilgisayarımda Yüklü Programlar":"Installed Apps",
+"Arama Sonuçları":"Search Results",
+"Gerekli Programlar: yeni kurulan Windows için öneriler. Bunlar bilgisayarında yüklü olduğu anlamına gelmez.":"Recommended apps for a fresh Windows installation. This does not mean they are installed.",
+"Tümü":"All", "Sistem":"System", "Store dışı":"Non-Store",
+"Yüklü uygulamaları yeniden taramadan bu kaynağa göre göster":"Filter installed apps by source without rescanning",
+"Program ara...":"Search apps...",
+"Tüm kategoriler":"All categories", "İnternet":"Internet", "Medya":"Media", "Araçlar":"Utilities",
+"Geliştirme":"Development", "Verimlilik":"Productivity", "Ofis":"Office", "Güvenlik":"Security", "İletişim":"Communication",
+"Gerçek kurulum yalnızca Windows üzerinde winget hazırsa ve açık onay verirsen başlar. GitHub ve diğer kaynak sonuçları otomatik kurulmaz.":"Installation starts on Windows only when Winget is available and you explicitly approve. GitHub and other sources are never installed automatically.",
+"Programları ve klasör tercihlerini kaydet; yeni Windows kurulumunda yeniden kullan.":"Save app and folder preferences for your next Windows installation.",
+"＋ Yeni profil":"＋ New profile", "Düzenle":"Edit", "Klasör ekle":"Add folder", "Sil":"Delete",
+"Yüklüleri tara":"Scan installed apps", "İçe aktar":"Import", "Dışa aktar":"Export",
+"Kurulum listesine aktar":"Send to install list",
+"Profil":"Profile", "Paket":"Package", "Klasör":"Folder", "Dosya":"File",
+"Henüz kayıtlı profil yok. Yeni profil oluşturabilirsin.":"No saved profiles. You can create a new profile.",
+"Profil yalnızca paket kimlikleri ve klasör YOLLARINI içerir; dosyalar, şifreler ve oturumlar kaydedilmez. Kurulum ancak ayrıca onaylanır.":"Profiles contain only package IDs and folder paths; files, passwords and sessions are not saved. Installation still requires separate confirmation.",
+"Windows yönetim sayfalarına güvenli erişim ve salt okunur sistem raporları.":"Safe links to Windows settings and read-only system reports.",
+"Başlangıç":"Startup", "Depolama":"Storage", "Windows hakkında":"About Windows",
+"JSON raporu kaydet":"Save JSON report",
+"Winget ile güncellemeleri tara, filtrele ve seçerek yükle.":"Scan for Winget updates, filter and install selected updates.",
+"Program adı veya paket kimliği...":"App name or package ID...",
+"Program adı veya paket kimliği…":"App name or package ID...",
+"İşlem veya ayrıntıda ara…":"Search actions or details…",
+"Program adı":"App name", "Yayıncı":"Publisher", "Kaynak / Bağlantı":"Source / Link",
+"Paket kimliği / Sürüm":"Package ID / Version",
+"Paket yöneticisi · kurulum onaylı":"Package manager · approval required",
+"25 kayıt gösteriliyor":"25 records shown",
+"Öneri listesi bilgisayarındaki yüklü program listesi değildir. Yüklüleri görmek için üstten ilgili görünümü seç.":"Recommendations are not a list of installed apps. Choose the installed apps view to see them.",
+"Gerçek kurulum yalnızca Windows üzerinde winget hazırsa ve açık onay verirsen başlar. GitHub ve diğer kaynak sonuçları otomatik kurulmaz.":"Installation requires Windows, Winget and your explicit approval. Other sources will not install automatically.",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
     if text in EN:
         return EN[text]
+    stripped=text.strip()
+    if stripped in EN:
+        return text[:len(text)-len(text.lstrip())]+EN[stripped]+text[len(text.rstrip()):]
+    if stripped.endswith(" kayıt gösteriliyor") and stripped.split(" ",1)[0].isdigit():
+        return stripped.replace(" kayıt gösteriliyor"," records shown")
+    if stripped.startswith("Seçilenleri güncelle ("):
+        return stripped.replace("Seçilenleri güncelle (","Update selected (")
     if text.startswith("İşlem geçmişinde ") and " ilgili kayıt var;" in text:
         return text.replace("İşlem geçmişinde ", "Activity history: ").replace(" ilgili kayıt var; tamamlanmayı sen onaylarsın.", " matching records; you confirm completion.")
     if text.endswith(" adım tamamlandı") and "/" in text:
