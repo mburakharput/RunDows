@@ -1,5 +1,10 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Kurulum, güncelleme ve uygulama içi sürücü görevleri aynı FIFO başlatma kuyruğuna bağlandı; sıradaki QThread önceki görev finished sinyali verdikten sonra başlıyor.
+- Henüz başlamamış kurulum ve güncelleme görevleri Winget başlatılmadan iptal edilebiliyor. Kuyruk sırası ve erken iptal testleri eklendi.
+- Harici kaldırıcılar ile salt-okunur bazı arka plan taramaları bu yürütme kuyruğuna henüz bağlı değil; manuel test planında açıkça belirtildi.
+
+
 - Birleşik İşlem Merkezi artık iptal isteğini (`cancelling`) iptal edildi sonucundan ayrı gösteriyor; gerçek sonuç yalnızca worker bitince yazılıyor.
 - İşlem listesinde çalışan ve iptal bekleyen görevler öncelikli, ardından sıradakiler ve tamamlanan kayıtlar gösteriliyor. Bu görünüm mevcut worker'ları yeniden zamanlamaz.
 
