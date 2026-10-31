@@ -63,7 +63,7 @@ class OperationCenter:
             return False
         safe = redact(message)
         item.logs.append(safe)
-        match = re.search(r"(?i)(?:\\b(?:exit\\s*code|code|kod)\\s*[:= ]\\s*)(-?\\d+)\\b", safe)
+        match = re.search(r"(?i)(?:\b(?:exit\s*code|code|kod)\s*[:= ]\s*)(-?\d+)\b", safe)
         if match:
             item.exit_code = int(match.group(1))
         if len(item.logs) > self.max_log_lines:
