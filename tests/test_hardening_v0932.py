@@ -1,5 +1,6 @@
 """RunDows 0.9.32 hardening regressions."""
 import ast
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -49,7 +50,7 @@ def test_failed_update_launch_cleans_verified_downloads():
 
 def test_qt_widget_structure_and_package_integrity():
     assert "self.device_details.setPlainText(format_device_details" in MAIN
-    assert "self._active_task = TaskWorker(operation, *args)" in MAIN
+    assert re.search(r"self\._active_task\s*=\s*self\.retain_worker\(TaskWorker\(operation, \*args\)\)", MAIN)
 
 
 def test_qt_device_details_widget_renders_in_both_languages():
@@ -96,9 +97,9 @@ def test_result_signal_does_not_release_running_qthread():
     assert "worker.setParent(self)" in code
     for worker in ("self_update_worker", "icon_worker", "dynamic_logo_worker",
                    "remote_search_worker", "inventory_worker", "devices_worker"):
-        assert f"self.{worker}=self.retain_worker(" in MAIN or f"self.{worker} = self.retain_worker(" in MAIN
+        assert re.search(rf"self\.{worker}\s*=\s*self\.retain_worker\(", MAIN)
 
 
 def test_update_successor_is_retained_during_modal_confirmation():
     code=body("on_self_update_found")
-    assert "self.self_update_worker = self.retain_worker(" in code or "self.self_update_worker=self.retain_worker(" in code
+    assert "self.self_update_worker = self.retain_worker(" in code
