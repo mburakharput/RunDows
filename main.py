@@ -1157,7 +1157,7 @@ class Main(QMainWindow):
         if self.installer_mode=='Bilgisayarımda Yüklü Programlar':
             return self.render_installed_inventory()
         self.catalog.setHorizontalHeaderLabels(['Seç','Logo','Program','Yayıncı','Paket kimliği / Sürüm','Kaynak / Bağlantı'])
-        term=self.search.text().casefold();cat=self.cat.currentText()
+        term=self.search.text().casefold();cat=self.original_combo_text(self.cat)
         rows=[p for p in (CATALOG if self.installer_mode=='Gerekli Programlar' else []) if (term in p[0].casefold() or term in p[1].casefold() or term in p[2].casefold()) and (cat=='Tüm kategoriler' or p[3]==cat)]
         if self.installer_mode=='Arama Sonuçları' and cat=='Tüm kategoriler' and self.remote_query.casefold()==term and term:
             known={p[2] for p in rows}
@@ -1307,7 +1307,14 @@ class Main(QMainWindow):
         worker.finished.connect(finished)
         worker.start()
 
+    def original_combo_text(self,combo):
+        if combo.currentIndex()<0:
+            return ''
+        original=combo.itemData(combo.currentIndex(),Qt.ItemDataRole.UserRole + 12)
+        return original if isinstance(original,str) else combo.currentText()
+
     def change_installer_view(self, mode):
+        mode=self.original_combo_text(self.installer_view)
         self.installer_mode=mode
         descriptions={
             'Gerekli Programlar':'Yeni kurulan Windows için önerilen yazılımlar. Bu liste bilgisayarında nelerin yüklü olduğunu göstermez.',
