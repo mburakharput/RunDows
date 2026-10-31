@@ -909,7 +909,7 @@ class Main(QMainWindow):
         row=self.operation_table.currentRow()
         cell=self.operation_table.item(row,0) if row>=0 else None
         operation_id=cell.data(Qt.ItemDataRole.UserRole) if cell else None
-        details=self.operation_center.details(operation_id) if operation_id is not None else ''
+        details=self.operation_center.details(operation_id,self.language) if operation_id is not None else ''
         item=self.operation_center.get(operation_id) if operation_id is not None else None
         if item and item.state=='failed' and item.kind in ('install','upgrade'):
             hint=installer_error_hint(item.exit_code,self.language)
