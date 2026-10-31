@@ -48,7 +48,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows surum ve yayinci bilgileri olusturulam
 $versionFile = Join-Path $PSScriptRoot 'build\version_info.txt'
 if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) { throw 'Windows surum bilgisi dosyasi eksik.' }
 # PyNaCl relies on cffi's native _cffi_backend extension at runtime.
-& $exe -c 'import _cffi_backend; from nacl.signing import VerifyKey; print("UPDATE_CRYPTO_DEPENDENCIES_OK")'
+& $exe -c 'import _cffi_backend; from nacl.signing import VerifyKey; print(12345)'
 if ($LASTEXITCODE -ne 0) { throw 'Guncelleme dogrulamasi icin _cffi_backend eksik.' }
 & $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --icon $iconFile --version-file $versionFile --hidden-import _cffi_backend --collect-all cffi --collect-all nacl --add-data 'assets;assets' main.py
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller derlemesi basarisiz.' }
