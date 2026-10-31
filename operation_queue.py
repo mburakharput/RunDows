@@ -12,6 +12,8 @@ class OperationQueue:
         self.active_id = None
 
     def submit(self, operation_id, start):
+        if operation_id == self.active_id or any(task_id == operation_id for task_id, _ in self.pending):
+            raise ValueError(f"Operation already queued or running: {operation_id}")
         if self.active_id is None:
             self.active_id = operation_id
             start()
