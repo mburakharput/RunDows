@@ -71,3 +71,17 @@ def test_sidebar_padding_and_live_installer_filter_translations():
     assert module.translate("Program ara...","en")=="Search apps..."
     assert "self.original_combo_text(self.installer_view)" in method("change_installer_view")
     assert "self.original_combo_text(self.cat)" in method("refresh_catalog")
+
+def test_translation_of_real_world_screenshot_cases():
+    from importlib.util import spec_from_file_location, module_from_spec
+    spec=spec_from_file_location("rundows_i18n_cases",ROOT/"i18n.py")
+    mod=module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.translate("01  Sistem kontrolü","en")=="01  System check"
+    assert mod.translate("04  Güncellemeler","en")=="04  Updates"
+    assert mod.translate("Tarandı","en")=="Scanned"
+    assert mod.translate("Tamamlandı","en")=="Completed"
+    assert mod.translate("1 başarılı / 0 başarısız","en")=="1 successful / 0 failed"
+    assert mod.translate("23 sonuç · 0 aynı adla farklı kaynak eşleşmesi. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez.","en").startswith("23 results")
+    assert mod.translate("0 kurulabilir Winget paketi seçildi","en")=="0 installable Winget packages selected"
+    assert "translate(str(item),self.language) if col==2" in (ROOT/"main.py").read_text(encoding="utf-8")
