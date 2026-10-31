@@ -49,3 +49,7 @@ def test_legacy_log_widgets_are_redacted():
 def test_cancelled_or_failed_work_does_not_fake_full_progress():
     code=body("operation_finish")
     assert "progress = 100 if state == 'success' else None" in code
+
+def test_uninstall_launch_is_not_reported_as_confirmed_success():
+    assert "state='launched'" in body("uninstall_selected_installed")
+    assert "self.operation_finish(" not in body("uninstall_selected_installed")
