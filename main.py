@@ -1,6 +1,7 @@
 """RunDows 0.9.31 — Windows installation and management center."""
 import json
 from i18n import translate
+from system_details import detailed_system_report, formatted_system_report
 from operation_feedback import operation_result, safe_failure_detail, installer_error_hint
 from operation_center import OperationCenter, redact, state_label
 from operation_queue import OperationQueue
@@ -1201,6 +1202,7 @@ class Main(QMainWindow):
                 content.addWidget(value);self.dashboard_detail_cards[key]=value
                 detail_grid.addWidget(panel(content),j//3,j%3)
             l.addLayout(detail_grid)
+            l.addWidget(button('Tüm sistem ayrıntılarını aç  →',lambda:self.switch(6)))
             l.addWidget(label('Bilgiler yalnızca görüntülenir; donanım ayarları değiştirilmez.',10,muted=True))
         elif i==1:self.installer(l)
         elif i==2:self.updates(l)
@@ -2524,7 +2526,40 @@ class Main(QMainWindow):
         for text,uri in [('Başlangıç','ms-settings:startupapps'),('Depolama','ms-settings:storagesense'),('Windows Update','ms-settings:windowsupdate'),('Windows hakkında','ms-settings:about')]:
             actions.addWidget(button(text,lambda _checked=False,u=uri:self.open_windows_uri(u)))
         actions.addStretch();l.addLayout(actions)
-        row=hbox();row.addWidget(button('Sistem raporunu önizle',self.preview_report));row.addWidget(button('JSON raporu kaydet',self.report,True));row.addStretch();l.addLayout(row)
+        row=hbox()
+        row.addWidget(button('Ayrıntıları yenile',self.refresh_system_details))
+        row.addWidget(button('Bilgileri kopyala',self.copy_system_details))
+        row.addWidget(button('Ayrıntılı JSON raporu kaydet',self.export_system_details))
+        row.addStretch();l.addLayout(row)
+        l.addWidget(label('Windows, işlemci, bellek, ekran kartı, diskler, anakart, BIOS, ağ ve TPM bilgileri · Salt okunur',11,muted=True))
+        self.system_detail_view=QTextEdit()
+        self.system_detail_view.setReadOnly(True)
+        self.system_detail_view.setMinimumHeight(340)
+        self.system_detail_view.setPlainText('Ayrıntılı bilgileri görüntülemek için “Ayrıntıları yenile” seçeneğini kullanın.')
+        l.addWidget(self.system_detail_view)
+        legacy=hbox()
+        legacy.addWidget(button('Temel raporu önizle',self.preview_report))
+        legacy.addWidget(button('Temel JSON raporu kaydet',self.report,True))
+        legacy.addStretch();l.addLayout(legacy)
+    def refresh_system_details(self):
+        self._system_details_report=detailed_system_report()
+        self.system_detail_view.setPlainText(formatted_system_report(self._system_details_report))
+
+    def copy_system_details(self):
+        if not hasattr(self,'_system_details_report'):
+            self.refresh_system_details()
+        QApplication.clipboard().setText(formatted_system_report(self._system_details_report))
+
+    def export_system_details(self):
+        if not hasattr(self,'_system_details_report'):
+            self.refresh_system_details()
+        target,_=QFileDialog.getSaveFileName(self,'Ayrıntılı sistem raporu',str(Path.home()/'RunDows-sistem-ayrintili.json'),'JSON (*.json)')
+        if not target:return
+        try:
+            Path(target).write_text(json.dumps(self._system_details_report,ensure_ascii=False,indent=2),encoding='utf-8')
+        except OSError as exc:
+            QMessageBox.warning(self,'Rapor kaydedilemedi',safe_failure_detail(exc))
+
     def open_windows_uri(self,uri):
         allowed={'ms-settings:startupapps','ms-settings:storagesense','ms-settings:windowsupdate','ms-settings:about'}
         if uri not in allowed:
