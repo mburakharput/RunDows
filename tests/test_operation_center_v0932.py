@@ -1,5 +1,5 @@
 """RunDows shared operation state: queue, results, redacted diagnostics."""
-from operation_center import OperationCenter, redact
+from operation_center import OperationCenter, redact, state_label
 
 def test_queue_and_results():
     center=OperationCenter()
@@ -55,3 +55,10 @@ def test_diagnostic_line_is_bounded():
     task=c.add("install","long output")
     c.log(task,"x"*100000)
     assert len(c.get(task).logs[0])==4000
+
+def test_operation_status_labels_in_both_languages():
+    assert state_label("queued")=="Sırada"
+    assert state_label("running")=="Devam ediyor"
+    assert state_label("success")=="Başarılı"
+    assert state_label("failed","en")=="Failed"
+    assert state_label("cancelled","en")=="Cancelled"
