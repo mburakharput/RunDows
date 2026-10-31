@@ -1,0 +1,19 @@
+"""Settings cards must lead to actual actions rather than remain static."""
+from pathlib import Path
+import ast
+
+TREE = ast.parse((Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8"))
+settings = next(n for n in ast.walk(TREE) if isinstance(n, ast.FunctionDef) and n.name == "settings")
+body = ast.unparse(settings)
+
+def test_settings_cards_have_actions():
+    assert "action=self.show_language_info" in body
+    assert "action=self.show_security_info" in body
+    assert "action=self.open_data_dir" in body
+    assert "action=lambda: self.switch(2)" in body
+
+def test_security_information_does_not_offer_a_bypass():
+    functions = {n.name: ast.unparse(n) for n in ast.walk(TREE) if isinstance(n, ast.FunctionDef)}
+    assert "QMessageBox.information" in functions["show_security_info"]
+    assert "Ed25519" in functions["show_security_info"]
+    assert "QMessageBox.information" in functions["show_language_info"]
