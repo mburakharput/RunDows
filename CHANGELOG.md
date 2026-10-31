@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Güncelleme indirmesinde `Content-Length` üst sınır kontrolü ve sınırı aşmadan duran parçalı okuma eklendi. Geçersiz boyut bilgisi indirme dosyası oluşturulmadan reddediliyor.
+- Ağ erişimi gerektirmeyen indirme boyutu ve yönlendirme testleri eklendi.
+
+
 - Güncelleme dosyalarının indirme başlangıcında HTTPS, GitHub alan adı, beklenen yayın yolu ve dosya adları yeniden doğrulanıyor. Geçersiz URL'ler indirme ve geçici klasör oluşturma öncesinde engelleniyor.
 - Sahte/yönlendirilmiş adresleri reddetme ve geçerli dosya adreslerini kabul etme regresyon testleri eklendi.
 
