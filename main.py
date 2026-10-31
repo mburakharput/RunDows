@@ -865,8 +865,9 @@ class Main(QMainWindow):
         table=self.operation_table
         selected=table.currentRow()
         old_id=table.item(selected,0).data(Qt.ItemDataRole.UserRole) if selected>=0 and table.item(selected,0) else None
-        table.setRowCount(len(self.operation_center.items))
-        for row,item in enumerate(reversed(self.operation_center.items)):
+        ordered=sorted(self.operation_center.items,key=lambda item:(item.state not in ('running','cancelling'),item.state!='queued',-item.id))
+        table.setRowCount(len(ordered))
+        for row,item in enumerate(ordered):
             for col,value in enumerate((item.name,item.stage,str(item.percent)+'%',state_label(item.state,self.language))):
                 cell=QTableWidgetItem(str(value))
                 if col==0:cell.setData(Qt.ItemDataRole.UserRole,item.id)
