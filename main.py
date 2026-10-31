@@ -1096,7 +1096,7 @@ class Main(QMainWindow):
             for event in events:
                 row=table.rowCount();table.insertRow(row)
                 for col,item in enumerate((event.get('date','')[:19].replace('T',' '),event.get('type',''),event.get('status',''))):
-                    table.setItem(row,col,QTableWidgetItem(str(item)))
+                    table.setItem(row,col,QTableWidgetItem(translate(str(item),self.language) if col==2 else str(item)))
             if not events:
                 table.setRowCount(1)
                 table.setItem(0,1,QTableWidgetItem('Henüz işlem kaydı yok'))
