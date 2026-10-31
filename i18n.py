@@ -301,6 +301,15 @@ EN.update({
 
 EN.update({"Kurulamayan paketler: ": "Failed packages: ", "Kurulamayan programlar · Resmî indirme sayfaları": "Failed installations · Official download pages", "Kurulamayan paketler için resmî indirme bağlantıları sunuldu. İndirme ve kurulum otomatik başlatılmaz.": "Official download links are available for failed packages. Downloads and installation will not start automatically."})
 
+EN.update({
+    "Donanım taraması devam ediyor…": "Hardware scan is in progress…",
+    "Windows aygıtları arka planda yeniden taranıyor…": "Windows devices are being rescanned in the background…",
+    "Aranıyor · aşama tahmini": "Searching · estimated stage",
+    " · aşama tahmini": " · estimated stage",
+    "Durdurma isteği gönderildi…": "Stop request sent…",
+    "Windows bu aygıt için bir sorun bildirdi. Ayrıntıları görmek için satırı seçin.": "Windows reported a problem with this device. Select its row for details.",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
