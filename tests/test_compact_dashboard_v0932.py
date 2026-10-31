@@ -23,7 +23,9 @@ def test_operation_features_still_wired():
     assert "opbox.addWidget(self.operation_summary)" in SOURCE
 
 def test_dashboard_hero_is_compact():
-    assert "tools.addWidget(button('↻  Yenile',self.refresh_dashboard))" in SOURCE
+    assert "tools.addWidget(button('↻  Sistem özetini yenile',self.refresh_dashboard))" in SOURCE
+    assert "tools.addWidget(button('İşlem geçmişi  →',lambda:self.switch(8)))" in SOURCE
+    assert "tools.addWidget(button('Sistem araçları  →',lambda:self.switch(6)))" in SOURCE
     assert "l.addWidget(panel(hero))" in SOURCE
     assert "def toggle_operation_details(self, checked):" in SOURCE
     assert "self.operation_expand_toggle.setText('Ayrıntıları gizle  ▴' if checked else 'Ayrıntıları aç  ▾')" in SOURCE
