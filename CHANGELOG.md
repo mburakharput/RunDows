@@ -1,3 +1,15 @@
+# RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
+
+- Genel arka plan işlemlerinin bitişinde, sürücü yedek inceleme görevine ait durumun yanlışlıkla sıfırlanması giderildi.
+- Genel görev temizliği kendi QThread örneğine bağlandı ve tamamlanınca referanslar temizleniyor.
+- Aygıt ayrıntıları için `device_presentation.py` eklendi; Türkçe/İngilizce başlıklar cihaz kimliklerini değiştirmeden gösteriliyor.
+- Doğrulanmış RunDows kurucusu Windows tarafından başlatılamazsa RunDows'a ait geçici indirme klasörü temizleniyor.
+- Arka plan görevi, dil ve güncelleme başarısızlık akışları için regresyon testleri eklendi.
+- Çalışan görev sırasında uygulamayı kapatma, gerçek Windows sürücü/winget işlemleri ve kurulumu otomatikleştirilmiş uçtan uca test etme sonraki doğrulama adımlarıdır.
+- 0.9.31 kaynak sürüm numarası paketleme kararı verilene kadar korunmuştur. Yayın ya da GitHub Actions çalıştırılmadı.
+
+---
+
 # RunDows — Birleştirilmiş değişiklik günlüğü
 
 # RunDows v0.9.22 — Bütünleşik Kararlılık
