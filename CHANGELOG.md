@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Birleşik İşlem Merkezi artık iptal isteğini (`cancelling`) iptal edildi sonucundan ayrı gösteriyor; gerçek sonuç yalnızca worker bitince yazılıyor.
+- İşlem listesinde çalışan ve iptal bekleyen görevler öncelikli, ardından sıradakiler ve tamamlanan kayıtlar gösteriliyor. Bu görünüm mevcut worker'ları yeniden zamanlamaz.
+
+
 ### Birleşik İşlem Merkezi (geliştirme)
 - Ana Sayfa'ya kurulum, güncelleme, kaldırıcı başlatma ve sürücü görevlerinin durumlarını izleyen ortak tablo eklendi. Mevcut worker akışları korundu.
 - İşlem adı, aşama, ilerleme ve sonuç durumları; isteğe bağlı teknik kayıt paneli, kopyalama ve TXT dışa aktarma eklendi.
