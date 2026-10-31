@@ -41,3 +41,7 @@ def test_optional_details_and_safe_export():
     assert "operation_detail_toggle.toggled.connect" in code
     assert "operation_table.itemSelectionChanged.connect" in code
     assert "except OSError" in body("export_operation_details")
+
+def test_legacy_log_widgets_are_redacted():
+    assert "self.install_log.append(redact(line))" in body("preview_install")
+    assert "self.upgrade_log.append(redact(line))" in body("preview_upgrade")
