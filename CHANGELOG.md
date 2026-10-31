@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Kurulum ve program güncelleme sonuçları ortak, Türkçe/İngilizce durum gösterimine taşındı; kısmi başarısızlık artık başarıyla aynı başlık altında sunulmuyor.
+- RunDows uygulama içi güncelleme hata mesajları seçili dile göre gösteriliyor, uzun/çok satırlı teknik ayrıntılar görünümde sınırlandırılıyor.
+- `operation_feedback.py` adlı Qt bağımsız sunum modülü ve testleri eklendi.
+
 - Genel arka plan işlemlerinin bitişinde, sürücü yedek inceleme görevine ait durumun yanlışlıkla sıfırlanması giderildi.
 - Genel görev temizliği kendi QThread örneğine bağlandı ve tamamlanınca referanslar temizleniyor.
 - Aygıt ayrıntıları için `device_presentation.py` eklendi; Türkçe/İngilizce başlıklar cihaz kimliklerini değiştirmeden gösteriliyor.
