@@ -30,3 +30,12 @@
 - Sürücü görevlerinin tümü iptal edilebilir değildir; Windows işlemleri zorla sonlandırılmaz.
 - Kayıt maskesi savunma katmanıdır. Olası yeni hassas veri biçimleri için ayrıca güvenlik incelemesi gerekir.
 - Gerçek Windows/winget kurulum ve sürücü entegrasyonu testleri yalnızca kullanıcı ortamında doğrulanabilir.
+
+## Kuyruk ek testleri (0.9.32)
+- [ ] Kurulum sürerken güncelleme başlat; ikinci görev sırada görünmeli, ilk QThread bittikten sonra başlamalı.
+- [ ] Güncelleme sürerken sürücü işlemi başlat; sıradaki görev ilk görev tamamlanmadan çalışmamalı.
+- [ ] Kuyrukta bekleyen kurulum veya güncellemeyi iptal et; Winget komutu çalıştırılmadan iptal sonucu görünmeli.
+- [ ] Çalışan görev için iptal istendiğinde `İptal isteniyor` durumunu, worker sonucu geldiğinde nihai sonucu kontrol et.
+- [ ] Kuyruğun üç işlemle FIFO sırayı koruduğunu ve ana pencerenin duyarlı kaldığını doğrula.
+- [ ] Harici kaldırıcıların çalışma süresi kontrolümüzde değildir; bunlar şimdilik yalnızca başlatıldı olarak görünür ve otomatik seri kuyruk içine alınmaz.
+- [ ] Salt-okunur cihaz taraması gibi diğer arka plan görevleri henüz bu yürütme kuyruğuna bağlı değildir; genişletme öncesi ayrı güvenlik incelemesi gerekir.
