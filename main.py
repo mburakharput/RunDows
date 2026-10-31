@@ -1829,7 +1829,7 @@ class Main(QMainWindow):
         else:self.profile_note.setText('Henüz kayıtlı profil yok. Yeni profil oluşturabilirsin.')
 
     def new_profile(self):
-        name,ok=QInputDialog.getText(self,'Yeni profil','Profil adı:')
+        name,ok=QInputDialog.getText(self,translate('Yeni profil',self.language),translate('Profil adı:',self.language))
         if not ok or not name.strip():return
         try:
             path=USER_DIR/'profiles'/('profile-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json')
@@ -1842,7 +1842,7 @@ class Main(QMainWindow):
         chosen=self.chosen_profile()
         if not chosen:return
         path,info=chosen
-        name,ok=QInputDialog.getText(self,'Profil adını değiştir','Profil adı:',text=info['name'])
+        name,ok=QInputDialog.getText(self,translate('Profil adını değiştir',self.language),translate('Profil adı:',self.language),text=info['name'])
         if not ok:return
         if not name.strip():QMessageBox.warning(self,'Profil','Profil adı boş olamaz.');return
         package_text,ok=QInputDialog.getMultiLineText(self,'Paketleri düzenle','Paket kimlikleri (her satıra bir tane):', '\n'.join(info['packages']))
