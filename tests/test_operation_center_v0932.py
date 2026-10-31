@@ -42,3 +42,10 @@ def test_percent_bounded_and_unknown_id_ignored():
     assert c.get(task).percent==100
     c.update(task,percent=-10)
     assert c.get(task).percent==0
+
+def test_exit_code_from_existing_worker_log():
+    c=OperationCenter()
+    task=c.add("upgrade","Package")
+    c.log(task,"Başarısız: package (kod 1603)")
+    assert c.get(task).exit_code==1603
+    assert "Çıkış kodu: 1603" in c.details(task)
