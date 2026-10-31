@@ -30,3 +30,17 @@ def test_brand_footer_is_clean():
     assert 'Winget entegrasyonu' not in method('_ui')
     assert 'Windows yönetim merkezi' in method('_ui')
     assert "label('mburakharput'" in method('_ui')
+
+def test_wizard_activity_is_informational_not_automatic_completion():
+    activity=method('refresh_wizard_activity')
+    assert 'load_events()' in activity
+    assert 'self.wizard_event_types[i]' in activity
+    assert '.setChecked(' not in activity
+    assert 'self.refresh_wizard_activity()' in method('switch')
+
+def test_language_switch_updates_comboboxes_and_tables():
+    body=method('apply_language')
+    assert 'self.findChildren(QComboBox)' in body
+    assert 'self.findChildren(QTableWidget)' in body
+    assert 'combo.setItemText(' in body
+    assert 'item.setText(translate(original, self.language))' in body
