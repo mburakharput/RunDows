@@ -1527,7 +1527,7 @@ class Main(QMainWindow):
         self.install_progress.setValue(min(self.install_progress.maximum(),success+failure))
         aborted=bool(self.installer_worker and self.installer_worker.abort)
         self.install_label.setText(operation_result(success,failure,aborted,self.language))
-        self.install_log.append(f'\nSONUÇ: {success} başarılı, {failure} başarısız')
+        self.install_log.append('\n'+translate('SONUÇ: ',self.language)+operation_result(success,failure,aborted,self.language))
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
             fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'success':success,'failure':failure,'cancelled':aborted,'packages':self.installer_worker.ids},ensure_ascii=False)+'\n')
@@ -1771,15 +1771,15 @@ class Main(QMainWindow):
         self.upgrade_cancel_btn.setEnabled(False)
         if not aborted and not failed:self.upgrade_progress.setValue(100)
         self.upgrade_label.setText(operation_result(ok,failed,aborted,self.language))
-        self.upgrade_log.append(f'\nSONUÇ: {ok} başarılı, {failed} başarısız')
-        self.upgrade_stage_label.setText('Durduruldu' if aborted else ('Tamamlandı' if not failed else 'Bazı paketler başarısız'))
+        self.upgrade_log.append('\n'+translate('SONUÇ: ',self.language)+operation_result(ok,failed,aborted,self.language))
+        self.upgrade_stage_label.setText(translate('Durduruldu' if aborted else ('Tamamlandı' if not failed else 'Bazı paketler başarısız'),self.language))
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
             fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'type':'upgrade','success':ok,'failure':failed,'cancelled':aborted,'packages':self.upgrade_worker.ids,'failed_packages':getattr(self,'last_failed_upgrades',[])},ensure_ascii=False)+'\n')
         self.set_upgrade_busy(False)
         self.retry_failed_btn.setEnabled(False)
         self.refresh_dashboard()
-        self.upgrade_status.setText('Güncelleme tamamlandı; işlem sonlanınca liste yeniden taranacak…')
+        self.upgrade_status.setText(translate('Güncelleme tamamlandı; işlem sonlanınca liste yeniden taranacak…',self.language))
 
     def placeholder_table(self,cols):
         w=QTableWidget(0,len(cols));w.setHorizontalHeaderLabels(cols);w.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);w.setMinimumHeight(310);return w
@@ -2460,7 +2460,7 @@ class Main(QMainWindow):
         for entry in self.visible_history:
             n=table.rowCount();table.insertRow(n)
             for j,value in enumerate([entry.get('date',''),entry.get('type',''),entry.get('detail',''),entry.get('status','')]):
-                table.setItem(n,j,QTableWidgetItem(translate(str(value or ''),self.language) if j in (2,3) else str(value or '')))
+                table.setItem(n,j,QTableWidgetItem(translate(str(value or ''),self.language) if j in (1,2,3) else str(value or '')))
         if hasattr(self,'history_counter'):self.history_counter.setText(translate(f'{len(self.visible_history)} kayıt gösteriliyor',self.language))
     def export_history(self):
         if not self.visible_history:
