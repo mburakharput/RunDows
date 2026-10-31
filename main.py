@@ -1377,7 +1377,7 @@ class Main(QMainWindow):
 
     def search_updates_on_enter(self):
         """Enter filters existing scan results; fetch results if never scanned."""
-        if self.scan_worker and self.scan_worker.isRunning():
+        if getattr(self,'_upgrade_scan_busy',False):
             return
         if not getattr(self, 'upgrades_scanned_once', False):
             self.scan_updates()
@@ -1392,8 +1392,19 @@ class Main(QMainWindow):
 
     def scan_updates(self):
         if sys.platform!='win32':QMessageBox.warning(self,'Windows gerekli','Winget taraması yalnızca Windows üzerinde çalışır.');return
-        if (self.scan_worker and self.scan_worker.isRunning()) or (self.upgrade_worker and self.upgrade_worker.isRunning()):return
-        self.upgrade_status.setText('Güncellemeler taranıyor…');self.set_upgrade_busy(True);self.scan_worker=UpgradeScanWorker();self.scan_worker.completed.connect(self.show_scan_results);self.scan_worker.start()
+        if getattr(self,'_upgrade_scan_busy',False) or (self.upgrade_worker and self.upgrade_worker.isRunning()):return
+        self._upgrade_scan_busy=True
+        self.upgrade_status.setText('Güncellemeler taranıyor…')
+        self.set_upgrade_busy(True)
+        worker=UpgradeScanWorker()
+        self.scan_worker=worker
+        worker.completed.connect(self.show_scan_results)
+        def finished():
+            self._upgrade_scan_busy=False
+            self.scan_worker=None
+            worker.deleteLater()
+        worker.finished.connect(finished)
+        worker.start()
 
     def show_scan_results(self,items,error):
         self.set_upgrade_busy(False);self.upgrades_scanned_once=not bool(error);self.available_upgrades=items;self.selected_upgrades.clear();self.render_upgrades()
@@ -1415,7 +1426,7 @@ class Main(QMainWindow):
         all_visible_selected=bool(visible_ids) and visible_ids.issubset(self.selected_upgrades)
         self.upgrade_all_btn.setText('Seçimi kaldır' if all_visible_selected else 'Tümünü seç')
         self.upgrade_all_btn.setEnabled(bool(visible_ids) and
-                                        not (self.scan_worker and self.scan_worker.isRunning()) and
+                                        not getattr(self,'_upgrade_scan_busy',False) and
                                         not (self.upgrade_worker and self.upgrade_worker.isRunning()))
         self.upgrade_start_btn.setText(f'Seçilenleri güncelle ({len(self.selected_upgrades)})')
 
@@ -1491,7 +1502,7 @@ class Main(QMainWindow):
 
     def record_upgrade_failures(self,package_ids):
         self.last_failed_upgrades=list(dict.fromkeys(package_ids))
-        self.retry_failed_btn.setEnabled(bool(self.last_failed_upgrades))
+        self.retry_failed_btn.setEnabled(False)
 
     def retry_failed_upgrades(self):
         if self.upgrade_worker and self.upgrade_worker.isRunning():
@@ -1543,6 +1554,7 @@ class Main(QMainWindow):
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
             fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'type':'upgrade','success':ok,'failure':failed,'cancelled':aborted,'packages':self.upgrade_worker.ids,'failed_packages':getattr(self,'last_failed_upgrades',[])},ensure_ascii=False)+'\n')
         self.set_upgrade_busy(False)
+        self.retry_failed_btn.setEnabled(bool(getattr(self,'last_failed_upgrades',[])))
         self.refresh_dashboard()
         self.upgrade_status.setText('Güncelleme tamamlandı; güncelleme listesi yeniden taranıyor…')
         self.scan_updates()
