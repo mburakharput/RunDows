@@ -1,4 +1,4 @@
-# RunDows Windows installer builder. Requires Windows, Python 3.10-3.14, Inno Setup 6.
+# RunDows Windows installer builder. Uses installed Python 3 and Inno Setup 6.
 param([switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -16,9 +16,6 @@ try {
   $detected = & py $python -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>&1
   if ($LASTEXITCODE -ne 0) { throw 'Python 3 baslatilamadi.' }
   $detectedVersion = [version]([string]$detected).Trim()
-  if ($detectedVersion -lt [version]'3.10' -or $detectedVersion -ge [version]'3.15') {
-    throw "Desteklenmeyen Python surumu: $detectedVersion (3.10-3.14 gerekli)."
-  }
 } catch {
   throw "Python 3 algilanamadi. Once py -3 --version komutunu kontrol edin. Ayrinti: $_"
 }
