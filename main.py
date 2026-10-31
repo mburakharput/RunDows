@@ -1483,6 +1483,7 @@ class Main(QMainWindow):
         self.install_fallback_box.hide();box.addWidget(self.install_fallback_box)
         self.install_cancel_btn=button('Kurulumu durdur',self.cancel_install);box.addWidget(self.install_cancel_btn)
         self._install_busy=True
+        self.last_failed_installs=[]
         self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
         self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid} kuruluyor…')))
         self.installer_worker.package_result.connect(self.show_install_package_result)
@@ -1505,13 +1506,16 @@ class Main(QMainWindow):
     def show_install_package_result(self,number,pid,succeeded):
         self.install_progress.setValue(number)
         name=next((item[0] for item in CATALOG if item[2]==pid),pid)
-        state='Başarılı' if succeeded else 'Başarısız'
+        state=translate('Başarılı' if succeeded else 'Başarısız',self.language)
         symbol='✓' if succeeded else '✕'
         self.install_log.append(f'{symbol}  {number}. {name} — {state}')
 
     def show_failed_install_links(self,failed_ids):
         links=[(next((item[0] for item in CATALOG if item[2]==pid),pid),WINGET_FALLBACK_PAGES[pid])
                for pid in failed_ids if pid in WINGET_FALLBACK_PAGES]
+        self.last_failed_installs=list(failed_ids)
+        if failed_ids:
+            self.install_log.append(translate('Kurulamayan paketler: ',self.language)+', '.join(failed_ids))
         if not links:return
         self.install_fallback_layout.addWidget(label('Kurulamayan programlar · Resmî indirme sayfaları',12,True))
         for name,url in links:
@@ -1530,7 +1534,7 @@ class Main(QMainWindow):
         self.install_log.append('\n'+translate('SONUÇ: ',self.language)+operation_result(success,failure,aborted,self.language))
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
-            fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'success':success,'failure':failure,'cancelled':aborted,'packages':self.installer_worker.ids},ensure_ascii=False)+'\n')
+            fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'success':success,'failure':failure,'cancelled':aborted,'packages':self.installer_worker.ids,'failed_packages':getattr(self,'last_failed_installs',[])},ensure_ascii=False)+'\n')
         if success and not aborted and hasattr(self,'refresh_installed_button'):
             self.install_log.append('Yüklü program listesi arka planda yenileniyor…')
             self.scan_catalog_installed()
