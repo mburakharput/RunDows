@@ -83,8 +83,18 @@ def _download(url, destination, limit):
 
 def download_verified(update):
     # Retain verified update in a dedicated temp directory until user opts to open it.
+    version = update["version"]
+    if not isinstance(version, str):
+        raise UnsafeUpdate("Invalid update version")
+    version_tuple(version)
+    if update.get("tag") != "RunDows-v" + version:
+        raise UnsafeUpdate("Update tag mismatch")
+    names = (f"RunDows-{version}-Setup-x64.exe",
+             f"RunDows-{version}-manifest.json",
+             f"RunDows-{version}-manifest.json.sig")
+    if not isinstance(update.get("assets"), dict) or set(update["assets"]) != set(names):
+        raise UnsafeUpdate("Unexpected update asset filenames")
     folder = Path(tempfile.mkdtemp(prefix="RunDows-verified-"))
-    names = list(update["assets"])
     try:
         for name in names:
             max_size = MAX_INSTALLER if name.endswith(".exe") else MAX_SIGNATURE if name.endswith(".sig") else MAX_MANIFEST
