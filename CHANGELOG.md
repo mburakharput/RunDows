@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Dil değiştirildiğinde geçmiş, sürücü ve güncelleme listeleri yeni sistem taraması başlatılmadan önbellekteki verilerle yeniden çiziliyor.
+- Gerçek Qt geçmiş tablosunda Türkçe/İngilizce geçişini doğrulayan test eklendi.
+
+
 - Program Kurucu, başarısız winget paketlerinin kimliklerini işlem ekranında gösteriyor ve kurulum geçmişine `failed_packages` alanıyla kaydediyor.
 - Resmî alternatif bağlantısı bulunmayan başarısız paketler de raporda korunuyor; hiçbir alternatif indirme veya kurulum otomatik başlatılmıyor.
 - Başarı/başarısızlık satırları ve başarısız paket açıklamaları dil seçimine uyarlanıyor. Regresyon testleri eklendi.
