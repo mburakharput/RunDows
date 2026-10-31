@@ -1547,7 +1547,8 @@ class Main(QMainWindow):
         self._install_operation_id=self.operation_begin('install',f'{len(ids)} program kurulumu')
         self.last_failed_installs=[]
         self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
-        self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid} kuruluyor…')))
+        self.installer_worker.output.connect(lambda line:self.operation_log_line(self._install_operation_id,line))
+        self.installer_worker.progress.connect(self.on_install_progress)
         self.installer_worker.package_result.connect(self.show_install_package_result)
         self.installer_worker.failed_packages.connect(self.show_failed_install_links)
         self.installer_worker.completed.connect(self.install_finished)
@@ -1560,9 +1561,21 @@ class Main(QMainWindow):
         self.install_dialog.finished.connect(lambda _:self.cancel_install())
         self.installer_worker.start();self.install_dialog.show()
 
+    def on_install_progress(self,n,total,pid):
+        self.install_progress.setValue(n-1)
+        self.install_label.setText(f'{n}/{total}: {pid} kuruluyor…')
+        self.operation_center.update(self._install_operation_id,stage=f'{n}/{total}: {pid}',percent=round(100*(n-1)/max(1,total)))
+        self.refresh_operations()
+
+    def operation_log_line(self,operation_id,line):
+        self.operation_center.log(operation_id,line)
+        self.refresh_operation_details()
+
     def cancel_install(self):
         if getattr(self,'_install_busy',False) and self.installer_worker:
             self.installer_worker.cancel();self.install_label.setText(translate('Durdurma isteği gönderildi…',self.language))
+            self.operation_center.update(self._install_operation_id,stage='İptal isteği gönderildi')
+            self.refresh_operations()
             self.install_cancel_btn.setEnabled(False)
 
     def show_install_package_result(self,number,pid,succeeded):
@@ -1776,6 +1789,7 @@ class Main(QMainWindow):
         self._upgrade_total=len(ids);self._upgrade_stage_percent=0;self._upgrade_current=0
         self.upgrade_worker=UpgradeWorker(ids)
         self.upgrade_worker.output.connect(self.upgrade_log.append)
+        self.upgrade_worker.output.connect(lambda line:self.operation_log_line(self._upgrade_operation_id,line))
         self.upgrade_worker.output.connect(self.on_upgrade_output)
         self.upgrade_worker.progress.connect(self.on_upgrade_progress)
         self.upgrade_worker.failures.connect(self.record_upgrade_failures)
@@ -1827,14 +1841,22 @@ class Main(QMainWindow):
         if not stage:return
         name,percentage=stage
         self.upgrade_stage_label.setText(translate(name,self.language)+ (translate(' · aşama tahmini',self.language) if percentage is not None and percentage<100 else ''))
+        self.operation_center.update(self._upgrade_operation_id,stage=name)
         if percentage is not None:
             self._upgrade_stage_percent=max(self._upgrade_stage_percent,percentage)
             total=max(1,getattr(self,'_upgrade_total',1))
             current=max(1,getattr(self,'_upgrade_current',1))
-            self.upgrade_progress.setValue(round(100*((current-1)+self._upgrade_stage_percent/100)/total))
+            percent=round(100*((current-1)+self._upgrade_stage_percent/100)/total)
+            self.upgrade_progress.setValue(percent)
+            self.operation_center.update(self._upgrade_operation_id,percent=percent)
+        self.refresh_operations()
 
     def cancel_upgrade(self):
-        if self.upgrade_worker and self.upgrade_worker.isRunning():self.upgrade_worker.cancel();self.upgrade_label.setText(translate('Durdurma isteği gönderildi…',self.language))
+        if self.upgrade_worker and self.upgrade_worker.isRunning():
+            self.upgrade_worker.cancel()
+            self.upgrade_label.setText(translate('Durdurma isteği gönderildi…',self.language))
+            self.operation_center.update(self._upgrade_operation_id,stage='İptal isteği gönderildi')
+            self.refresh_operations()
 
     def upgrade_finished(self,ok,failed,aborted):
         clear_owned_downloads(USER_DIR / 'temp-downloads')
