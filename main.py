@@ -864,7 +864,7 @@ class Main(QMainWindow):
             self.logo_attempted.add(key)
             batch.append((key[0],key[1],title))
         if not batch:return
-        self.dynamic_logo_worker=DynamicLogoWorker(batch)
+        self.dynamic_logo_worker=self.retain_worker(DynamicLogoWorker(batch))
         self.dynamic_logo_worker.completed.connect(self.dynamic_logos_finished)
         self.dynamic_logo_worker.start()
 
@@ -887,7 +887,7 @@ class Main(QMainWindow):
     def auto_fetch_icons(self):
         """Fetch only known icon mappings asynchronously; no manual step required."""
         if not self.icon_worker or not self.icon_worker.isRunning():
-            self.icon_worker = IconFetcher()
+            self.icon_worker =self.retain_worker(IconFetcher())
             self.icon_worker.done.connect(self.auto_icons_finished)
             self.icon_worker.start()
 
@@ -1246,7 +1246,7 @@ class Main(QMainWindow):
             return
         self.installer_view.setCurrentText('Arama Sonuçları')
         self.remote_note.setText('Winget, Store, GitHub ve yerel paket yöneticilerinde aranıyor: '+term)
-        self.remote_search_worker=WingetSearchWorker(term)
+        self.remote_search_worker=self.retain_worker(WingetSearchWorker(term))
         self.remote_search_worker.completed.connect(self.winget_search_finished)
         self.remote_search_worker.start()
 
@@ -1437,7 +1437,7 @@ class Main(QMainWindow):
 
     def download_icons(self):
         if self.icon_worker and self.icon_worker.isRunning():return
-        self.icon_worker=IconFetcher()
+        self.icon_worker=self.retain_worker(IconFetcher())
         self.icon_worker.progress.connect(lambda x:self.statusBar().showMessage(x,4000))
         self.icon_worker.done.connect(self.icons_finished)
         self.icon_worker.start()
@@ -1891,7 +1891,7 @@ class Main(QMainWindow):
         if getattr(self, 'inventory_worker', None) and self.inventory_worker.isRunning():
             return
         self.profile_note.setText('Yüklü programlar arka planda taranıyor…')
-        self.inventory_worker = InventoryWorker()
+        self.inventory_worker =self.retain_worker(InventoryWorker())
         self.inventory_worker.completed.connect(self.inventory_complete)
         self.inventory_worker.start()
 
@@ -1999,7 +1999,7 @@ class Main(QMainWindow):
         indicator.setRange(0, 0)  # Indeterminate: underlying tools do not supply progress.
         layout.addWidget(indicator)
         dialog.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
-        self._active_task = TaskWorker(operation, *args)
+        self._active_task =self.retain_worker(TaskWorker(operation, *args))
         self._task_dialog = dialog
         worker = self._active_task
         def completed(result):
@@ -2107,7 +2107,7 @@ class Main(QMainWindow):
         self._driver_inline_busy=True
         self.driver_packages_summary.setText(heading+' devam ediyor…')
         worker=TaskWorker(operation,*args)
-        self._driver_inline_task=worker
+        self._driver_inline_task=self.retain_worker(worker)
         outcome={'succeeded':False,'result':None}
         def completed(result):
             outcome['succeeded']=True
@@ -2133,7 +2133,7 @@ class Main(QMainWindow):
         self.devices_scan_btn.setEnabled(False)
         self.device_summary.setText('Windows aygıtları arka planda yeniden taranıyor…')
         worker=TaskWorker(device_inventory)
-        self.devices_worker=worker
+        self.devices_worker=self.retain_worker(worker)
         def completed(items):
             self.device_records=items
             self._devices_scanned_once=True
@@ -2252,7 +2252,7 @@ class Main(QMainWindow):
         def inspect_folder():
             return [inspect_inf(p,root) for p in list_backup_infs(root)]
         worker=TaskWorker(inspect_folder)
-        self.backup_inspection_worker=worker
+        self.backup_inspection_worker=self.retain_worker(worker)
         def completed(records):
             self.driver_backup_root=root;self.driver_backup_records=records
             table=self.driver_backup_table;table.setRowCount(len(records))
@@ -2596,7 +2596,7 @@ class Main(QMainWindow):
         if getattr(self,'self_update_worker',None) is not None and self.self_update_worker.isRunning():
             QMessageBox.information(self,'RunDows','Güncelleme kontrolü devam ediyor.')
             return
-        self.self_update_worker=SelfUpdateWorker(current=APP_VERSION,parent=self)
+        self.self_update_worker=self.retain_worker(SelfUpdateWorker(current=APP_VERSION,parent=self))
         self.self_update_worker.finished_check.connect(self.on_self_update_found)
         self.self_update_worker.start()
         self.statusBar().showMessage('RunDows: yeni sürüm aranıyor...')
@@ -2618,7 +2618,7 @@ class Main(QMainWindow):
         if choice!=QMessageBox.StandardButton.Yes:
             self.statusBar().showMessage('Güncelleme indirmesi iptal edildi.',5000)
             return
-        self.self_update_worker=SelfUpdateWorker(update=update,parent=self)
+        self.self_update_worker=self.retain_worker(SelfUpdateWorker(update=update,parent=self))
         self.self_update_worker.finished_check.connect(self.on_self_update_result)
         self.self_update_worker.start()
         self.statusBar().showMessage(f'RunDows {version} indiriliyor ve doğrulanıyor...')
@@ -2654,6 +2654,15 @@ class Main(QMainWindow):
             return
         # Exit only after Windows accepts the installer launch; otherwise keep the app usable.
         QApplication.instance().quit()
+    def retain_worker(self,worker):
+        """Keep QThread alive until finished, even if a result handler starts its successor."""
+        if not hasattr(self,'_retained_workers'):
+            self._retained_workers=set()
+        self._retained_workers.add(worker)
+        worker.setParent(self)
+        worker.finished.connect(lambda w=worker:self._retained_workers.discard(w))
+        return worker
+
     def closeEvent(self,event):
         # Never destroy a QThread while Windows/winget/backup work is still active.
         # Do not forcibly terminate a subprocess, installer, or driver operation.
