@@ -2583,8 +2583,10 @@ class Main(QMainWindow):
         if hasattr(self,'history_table'):
             self.refresh_history()
         if hasattr(self,'device_table') and hasattr(self,'device_records'):
+            previous_row=self.device_table.currentRow()
             self.render_devices()
-            if self.device_table.currentRow() >= 0:
+            if previous_row >= 0 and previous_row < self.device_table.rowCount():
+                self.device_table.selectRow(previous_row)
                 self.show_device_details()
         if hasattr(self,'upgrades_table') and hasattr(self,'available_upgrades'):
             self.render_upgrades()
