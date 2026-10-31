@@ -19,11 +19,12 @@ def test_scan_guard_avoids_deleted_qthread_reaccess():
     assert 'self.catalog_scan_worker.isRunning()' not in code
     assert 'self.catalog_scan_busy=True' in code
 
-def test_scan_completion_clears_worker_reference_and_busy_flag():
-    code=method('catalog_installed_finished')
+def test_thread_finished_callback_clears_worker_after_real_completion():
+    code=method('scan_catalog_installed')
+    assert 'worker.finished.connect(finished)' in code
     assert 'self.catalog_scan_busy=False' in code
     assert 'self.catalog_scan_worker=None' in code
-    assert code.index('self.catalog_scan_worker=None') < code.index('if error:')
+    assert 'worker.deleteLater()' in code
 
 def test_uninstall_notice_points_to_refresh_action():
     assert 'Listeyi yenile düğmesine basın.' in method('uninstall_selected_installed')
