@@ -906,7 +906,9 @@ class Main(QMainWindow):
             self.title(l,'Ana Sayfa',"Windows'un hazır, sen de hazırsın.")
             hero=vbox();hero.addWidget(label('RunDows Kontrol Merkezi',21,True))
             hero.addWidget(label('Kur. Güncelle. Hazırla.  •  Tüm Windows araçların tek ekranda.',12))
-            tools=hbox();tools.addWidget(button('↻  Sistem özetini yenile',self.refresh_dashboard));tools.addWidget(button('İşlem geçmişi  →',lambda:self.switch(8)));tools.addStretch();hero.addLayout(tools)
+            self.dashboard_last_refresh=label('Sistem özeti henüz yenilenmedi.',10,muted=True)
+            hero.addWidget(self.dashboard_last_refresh)
+            tools=hbox();tools.addWidget(button('↻  Sistem özetini yenile',self.refresh_dashboard));tools.addWidget(button('İşlem geçmişi  →',lambda:self.switch(8)));tools.addWidget(button('Sistem araçları  →',lambda:self.switch(6)));tools.addStretch();hero.addLayout(tools)
             l.addWidget(panel(hero,True))
             metrics=QGridLayout();metrics.setSpacing(12)
             self.dashboard_metrics={}
@@ -966,6 +968,8 @@ class Main(QMainWindow):
             if not events:
                 table.setRowCount(1)
                 table.setItem(0,1,QTableWidgetItem('Henüz işlem kaydı yok'))
+            if hasattr(self,'dashboard_last_refresh'):
+                self.dashboard_last_refresh.setText('Son kontrol: '+datetime.now().strftime('%d.%m.%Y %H:%M')+' · Sistem, disk, Winget ve işlem geçmişi yenilendi.')
         except (OSError,ValueError,TypeError) as exc:
             self.statusBar().showMessage('Sistem özeti okunamadı: '+str(exc)[:180],7000)
 
