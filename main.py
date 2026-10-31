@@ -3,6 +3,7 @@ import json
 from i18n import translate
 from operation_feedback import operation_result, safe_failure_detail
 from operation_center import OperationCenter, redact, state_label
+from operation_queue import OperationQueue
 from device_presentation import format_device_details
 import csv
 import zipfile
@@ -834,7 +835,7 @@ class Main(QMainWindow):
         super().__init__(); self.setWindowTitle('RunDows — Kur. Güncelle. Hazırla.')
         if ICON.exists(): self.setWindowIcon(QIcon(str(ICON)))
         self.resize(1420,870); self.setMinimumSize(1030,660)
-        self.prefs=QSettings('RunDows','RunDows');self.language=self.prefs.value('language','tr');self.language=self.language if self.language in ('tr','en') else 'tr';self.theme=self.prefs.value('theme','dark');self.theme=self.theme if self.theme in ('dark','light') else 'dark';self.operation_center=OperationCenter();self.nav=[];self.pages=[];self.selected=set();self.extra_packages=set();self.current=0;self.icon_worker=None;self.installer_worker=None;self.scan_worker=None;self.upgrade_worker=None;self.available_upgrades=[];self.upgrades_scanned_once=False;self.selected_upgrades=set();self.installed_catalog_ids=set();self.catalog_scan_worker=None;self.catalog_scan_busy=False;self.installed_inventory=[];self.installed_source_filter='all';self.installer_mode='Gerekli Programlar';self.remote_items=[];self.github_items=[];self.extra_source_items=[];self.remote_search_worker=None;self.remote_query="";self.source_filter=None;self.dynamic_logo_worker=None;self.logo_pending={};self.logo_attempted=set()
+        self.prefs=QSettings('RunDows','RunDows');self.language=self.prefs.value('language','tr');self.language=self.language if self.language in ('tr','en') else 'tr';self.theme=self.prefs.value('theme','dark');self.theme=self.theme if self.theme in ('dark','light') else 'dark';self.operation_center=OperationCenter();self.operation_queue=OperationQueue();self.nav=[];self.pages=[];self.selected=set();self.extra_packages=set();self.current=0;self.icon_worker=None;self.installer_worker=None;self.scan_worker=None;self.upgrade_worker=None;self.available_upgrades=[];self.upgrades_scanned_once=False;self.selected_upgrades=set();self.installed_catalog_ids=set();self.catalog_scan_worker=None;self.catalog_scan_busy=False;self.installed_inventory=[];self.installed_source_filter='all';self.installer_mode='Gerekli Programlar';self.remote_items=[];self.github_items=[];self.extra_source_items=[];self.remote_search_worker=None;self.remote_query="";self.source_filter=None;self.dynamic_logo_worker=None;self.logo_pending={};self.logo_attempted=set()
         try:
             cache=LOGOS/'resolved-logo-map.json'
             if cache.is_file():
@@ -848,9 +849,20 @@ class Main(QMainWindow):
         QTimer.singleShot(1000, self.auto_fetch_icons)
         QTimer.singleShot(1500, lambda: self.queue_logos([("winget",pid,name) for name,_,pid,_ in CATALOG]))
 
+    def queue_operation_worker(self,operation_id,worker):
+        def start():
+            self.operation_center.update(operation_id,state='running',stage='Başlatılıyor')
+            self.refresh_operations()
+            worker.start()
+        worker.finished.connect(lambda:self.operation_queue.finish(operation_id))
+        queued=not self.operation_queue.submit(operation_id,start)
+        if queued:
+            self.operation_center.update(operation_id,state='queued',stage='Sırada')
+            self.refresh_operations()
+        return queued
+
     def operation_begin(self,kind,name):
         operation_id=self.operation_center.add(kind,name)
-        self.operation_center.update(operation_id,state='running',stage='Başlatılıyor')
         self.refresh_operations()
         return operation_id
 
@@ -1565,7 +1577,8 @@ class Main(QMainWindow):
             worker.deleteLater()
         worker.finished.connect(finished)
         self.install_dialog.finished.connect(lambda _:self.cancel_install())
-        self.installer_worker.start();self.install_dialog.show()
+        self.queue_operation_worker(self._install_operation_id,self.installer_worker)
+        self.install_dialog.show()
 
     def on_install_progress(self,n,total,pid):
         self.install_progress.setValue(n-1)
@@ -1810,7 +1823,8 @@ class Main(QMainWindow):
             self.scan_updates()
         worker.finished.connect(finished)
         self._upgrade_busy=True
-        self.set_upgrade_busy(True);worker.start()
+        self.set_upgrade_busy(True)
+        self.queue_operation_worker(self._upgrade_operation_id,worker)
 
     def record_upgrade_failures(self,package_ids):
         self.last_failed_upgrades=list(dict.fromkeys(package_ids))
@@ -2229,7 +2243,7 @@ class Main(QMainWindow):
             if outcome['succeeded']:
                 on_success(outcome['result'])
         worker.succeeded.connect(completed);worker.failed.connect(failed);worker.finished.connect(finished)
-        worker.start()
+        self.queue_operation_worker(operation_id,worker)
 
     def scan_devices(self):
         self.show_driver_section(0)
