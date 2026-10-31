@@ -2460,8 +2460,8 @@ class Main(QMainWindow):
         for entry in self.visible_history:
             n=table.rowCount();table.insertRow(n)
             for j,value in enumerate([entry.get('date',''),entry.get('type',''),entry.get('detail',''),entry.get('status','')]):
-                table.setItem(n,j,QTableWidgetItem(str(value or '')))
-        if hasattr(self,'history_counter'):self.history_counter.setText(f'{len(self.visible_history)} kayıt gösteriliyor')
+                table.setItem(n,j,QTableWidgetItem(translate(str(value or ''),self.language) if j in (2,3) else str(value or '')))
+        if hasattr(self,'history_counter'):self.history_counter.setText(translate(f'{len(self.visible_history)} kayıt gösteriliyor',self.language))
     def export_history(self):
         if not self.visible_history:
             QMessageBox.information(self,'İşlem Geçmişi','Dışa aktarılacak kayıt yok.');return
@@ -2546,12 +2546,14 @@ class Main(QMainWindow):
                 field.setProperty('rundows_tr_placeholder',original)
             field.setPlaceholderText(translate(original,self.language))
         for combo in self.findChildren(QComboBox):
+            previous_blocked=combo.blockSignals(True)
             for index in range(combo.count()):
                 original=combo.itemData(index, Qt.ItemDataRole.UserRole + 12)
                 if original is None:
                     original=combo.itemText(index)
                     combo.setItemData(index,original,Qt.ItemDataRole.UserRole + 12)
                 combo.setItemText(index,translate(original,self.language))
+            combo.blockSignals(previous_blocked)
         for table in self.findChildren(QTableWidget):
             for index in range(table.columnCount()):
                 item=table.horizontalHeaderItem(index)
