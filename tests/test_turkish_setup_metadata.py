@@ -18,5 +18,5 @@ def test_setup_icon_and_publisher_metadata():
 
 def test_build_verifies_metadata_in_both_generated_files():
     assert 'foreach ($path in @($builtExe, $setupFile))' in BUILD
-    assert "$info.CompanyName -ne 'mburakharput'" in BUILD
-    assert "$info.ProductName -ne 'RunDows'" in BUILD
+    assert "([string]$info.CompanyName).Trim() -ne 'mburakharput'" in BUILD
+    assert "([string]$info.ProductName).Trim() -ne 'RunDows'" in BUILD
