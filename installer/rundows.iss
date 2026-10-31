@@ -27,7 +27,6 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 SetupIconFile=..\build\rundows.ico
-WizardImageFile=compiler:WizModernImage-IS.bmp
 UninstallDisplayIcon={app}\RunDows.exe
 [Languages]
 Name: "turkish"; MessagesFile: "compiler:Languages\\Turkish.isl"
