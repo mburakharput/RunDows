@@ -1618,7 +1618,7 @@ class Main(QMainWindow):
             return
         self.upgrades_scanned_once=True;self.available_upgrades=items;self.selected_upgrades.clear();self.render_upgrades()
         self.queue_logos([('winget',item['id'],item['name']) for item in items])
-        self.upgrade_status.setText(('Tarama hatası: '+error) if error else (f'{len(items)} güncellenebilir paket bulundu.' if items else 'Winget tarafından listelenen güncelleme bulunamadı.'))
+        self.upgrade_status.setText(translate(('Tarama hatası: '+error) if error else (f'{len(items)} güncellenebilir paket bulundu.' if items else 'Winget tarafından listelenen güncelleme bulunamadı.'),self.language))
         self.refresh_dashboard()
 
     def set_upgrade_busy(self,busy):
