@@ -2,7 +2,7 @@
 import json
 from i18n import translate
 from operation_feedback import operation_result, safe_failure_detail
-from operation_center import OperationCenter, redact
+from operation_center import OperationCenter, redact, state_label
 from device_presentation import format_device_details
 import csv
 import zipfile
@@ -867,7 +867,7 @@ class Main(QMainWindow):
         old_id=table.item(selected,0).data(Qt.ItemDataRole.UserRole) if selected>=0 and table.item(selected,0) else None
         table.setRowCount(len(self.operation_center.items))
         for row,item in enumerate(reversed(self.operation_center.items)):
-            for col,value in enumerate((item.name,item.stage,str(item.percent)+'%',item.state)):
+            for col,value in enumerate((item.name,item.stage,str(item.percent)+'%',state_label(item.state,self.language))):
                 cell=QTableWidgetItem(str(value))
                 if col==0:cell.setData(Qt.ItemDataRole.UserRole,item.id)
                 table.setItem(row,col,cell)
@@ -2680,6 +2680,8 @@ class Main(QMainWindow):
 
     def refresh_localized_views(self):
         """Repaint cached results only; never trigger a system scan on language change."""
+        if hasattr(self,'operation_table'):
+            self.refresh_operations()
         if hasattr(self,'history_table'):
             previous_row=self.history_table.currentRow()
             old_entries=getattr(self,'visible_history',[])
