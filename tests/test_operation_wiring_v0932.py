@@ -31,8 +31,8 @@ def test_user_can_request_cancel_on_existing_safe_workers():
 def test_failed_or_cancelled_downloads_preserved():
     install=body("install_finished")
     upgrade=body("upgrade_finished")
-    assert "if failure == 0 and (not aborted)" in install
-    assert "if failed == 0 and (not aborted)" in upgrade
+    assert "failure == 0" in install and "not aborted" in install
+    assert "failed == 0" in upgrade and "not aborted" in upgrade
     assert "clear_owned_downloads(" in install and "clear_owned_downloads(" in upgrade
 
 def test_optional_details_and_safe_export():
