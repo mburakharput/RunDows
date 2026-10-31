@@ -61,7 +61,7 @@ class OperationCenter:
         item = self.get(operation_id)
         if item is None:
             return False
-        safe = redact(message)
+        safe = redact(message)[:4000]
         item.logs.append(safe)
         match = re.search(r"(?i)(?:\b(?:exit\s*code|code|kod)\s*[:= ]\s*)(-?\d+)\b", safe)
         if match:
