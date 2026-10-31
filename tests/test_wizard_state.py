@@ -13,8 +13,11 @@ class WizardTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         text = (root / '.github/workflows/windows-installer.yml').read_text()
         self.assertIn('runs-on: windows-latest', text)
-        self.assertIn('pyinstaller', text)
-        self.assertIn('ISCC.exe', text)
+        # The workflow delegates to the verified local builder rather than duplicating build steps.
+        self.assertIn('Windows_Kurulum_Olustur.ps1', text)
+        builder = (root / 'Windows_Kurulum_Olustur.ps1').read_text(encoding='utf-8')
+        self.assertIn('PyInstaller', builder)
+        self.assertIn('ISCC.exe', builder)
         # Build runs produce private artifacts only; publishing happens locally
         # after Ed25519 signing and signature verification.
         self.assertIn('actions/upload-artifact@v4', text)
