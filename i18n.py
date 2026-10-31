@@ -193,6 +193,38 @@ EN.update({
 "Gerçek kurulum yalnızca Windows üzerinde winget hazırsa ve açık onay verirsen başlar. GitHub ve diğer kaynak sonuçları otomatik kurulmaz.":"Installation requires Windows, Winget and your explicit approval. Other sources will not install automatically.",
 })
 
+EN.update({
+"Winget durumunu denetle":"Check Winget status",
+"Bu öneri listesi bilgisayarındaki yüklü program listesi değildir. Yüklüleri görmek için üstten ilgili görünümü seç.":"This recommendation list is not your installed app list. Select the installed apps view above.",
+"Yedek arşivlerini görüntüle, doğrula ve güvenli biçimde geri yükle.":"Browse and verify backups, then restore them safely.",
+"Yedekleri listele":"List backups",
+"Arşivdeki tüm yollar önceden denetlenir. Mevcut dosyaların üzerine yazılmaz. Yalnızca seçtiğin kaynak ve hedefler kullanılır.":"All archive paths are validated. Existing files are not overwritten. Only your selected source and destination are used.",
+"Yalnızca sorunlu aygıtlar":"Problem devices only",
+"Aygıt adı, üretici veya donanım kimliği ara...":"Search device name, manufacturer or hardware ID...",
+"Aygıt":"Device", "Aygıt türü":"Device type", "Üretici":"Manufacturer", "Durum":"Status", "Windows sınıfı":"Windows class",
+"Aygıt seçildiğinde bilgileri burada gösterilir.":"Device details will appear here when selected.",
+"Yeni profil":"New profile", "Profil adı:":"Profile name:",
+"Profil adını değiştir":"Rename profile",
+"Paketleri düzenle":"Edit packages",
+"Paket kimlikleri (her satıra bir tane):":"Package IDs (one per line):",
+"Tamamlandı":"Completed", "Tarandı":"Scanned",
+"Sürücü paketleri taraması":"Driver package scan",
+"Paket yöneticisi · kurulum onaylı":"Package manager · installation requires confirmation",
+"İşlem geçmişi":"Activity history",
+"İşlem kaydı kontrol ediliyor…":"Checking activity log…",
+"Seçilenleri güncelle":"Update selected",
+"Tümünü seç":"Select all",
+"Seçimi kaldır":"Clear selection",
+"Sistem kontrolü":"System check",
+"Kurulum profili":"Setup profile",
+"Program kurulumu":"App installation",
+"Güncellemeler":"Updates",
+"Dosya ve ayarlar":"Files and settings",
+"Sürücü kontrolü":"Driver check",
+"Windows ayarları":"Windows settings",
+"Sonuç ve işlem geçmişi":"Results and activity",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
@@ -203,6 +235,10 @@ def translate(text, language="tr"):
         return text[:len(text)-len(text.lstrip())]+EN[stripped]+text[len(text.rstrip()):]
     if stripped.endswith(" kayıt gösteriliyor") and stripped.split(" ",1)[0].isdigit():
         return stripped.replace(" kayıt gösteriliyor"," records shown")
+    if stripped.endswith(" aygıt incelendi.") and stripped.split(" ",1)[0].isdigit():
+        return stripped.replace(" aygıt incelendi."," devices inspected.")
+    if stripped.endswith(" güncellenebilir paket bulundu.") and stripped.split(" ",1)[0].isdigit():
+        return stripped.replace(" güncellenebilir paket bulundu."," upgradable packages found.")
     if stripped.startswith("Seçilenleri güncelle ("):
         return stripped.replace("Seçilenleri güncelle (","Update selected (")
     if text.startswith("İşlem geçmişinde ") and " ilgili kayıt var;" in text:
