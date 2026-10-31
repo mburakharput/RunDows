@@ -50,3 +50,22 @@ def test_failed_update_launch_cleans_verified_downloads():
 def test_qt_widget_structure_and_package_integrity():
     assert "self.device_details.setPlainText(format_device_details" in MAIN
     assert "self._active_task = TaskWorker(operation, *args)" in MAIN
+
+
+def test_qt_device_details_widget_renders_in_both_languages():
+    """Qt smoke test: genuine widget text rather than source-only assertions."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    import pytest
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    editor = QtWidgets.QTextEdit()
+    editor.setReadOnly(True)
+    with patch.object(device_presentation, "device_type_label", return_value="Ses"):
+        english = device_presentation.format_device_details({"name": "Realtek Audio"}, "en")
+        turkish = device_presentation.format_device_details({"name": "Realtek Audio"}, "tr")
+    editor.setPlainText(english)
+    assert editor.toPlainText().startswith("Device type:")
+    editor.setPlainText(turkish)
+    assert editor.toPlainText().startswith("Aygıt türü:")
+    editor.close()
