@@ -6,11 +6,14 @@ def test_real_qt_shutdown_is_blocked_until_worker_finishes(monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtCore import QThread
-    from PySide6.QtWidgets import QApplication, QMessageBox
+    from PySide6.QtWidgets import QApplication, QMessageBox, QMainWindow
     from main import Main
 
     app=QApplication.instance() or QApplication([])
-    win=Main()
+    # Avoid Main.__init__: it starts unrelated background tasks on real Windows.
+    win=Main.__new__(Main)
+    QMainWindow.__init__(win)
+    win.language='tr'
     class Worker(QThread):
         def __init__(self):
             super().__init__()
@@ -42,10 +45,13 @@ def test_real_qt_retained_worker_survives_reference_replacement():
     os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtCore import QThread
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QMainWindow
     from main import Main
     app=QApplication.instance() or QApplication([])
-    win=Main()
+    # Avoid Main.__init__: it starts unrelated background tasks on real Windows.
+    win=Main.__new__(Main)
+    QMainWindow.__init__(win)
+    win.language='tr'
     try:
         worker=QThread()
         win.retain_worker(worker)
