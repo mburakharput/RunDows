@@ -1,4 +1,4 @@
-# RunDows Windows installer builder. Requires Windows, Python 3.12/3.13, Inno Setup 6.
+# RunDows Windows installer builder. Requires Windows, Python 3.10-3.14, Inno Setup 6.
 param([switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -8,14 +8,30 @@ $mainSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'main.py') -Raw 
 $versionMatch = [regex]::Match($mainSource, '(?m)^APP_VERSION\s*=\s*["'']([^"'']+)["'']')
 if (-not $versionMatch.Success) { throw 'main.py icinde APP_VERSION bulunamadi.' }
 if ($versionMatch.Groups[1].Value -ne $version) { throw "Surum uyusmazligi: main.py=$($versionMatch.Groups[1].Value), release-config.json=$version" }
-if (-not (Get-Command py -ErrorAction SilentlyContinue)) { throw 'Python launcher (py) gerekli. Python 3.12, 3.13 veya 3.14 kurun.' }
-$python = $null
-foreach ($v in @('3.12','3.13','3.14')) {
-  & py "-$v" -c 'import sys; print(sys.version)' 2>$null | Out-Null
-  if ($LASTEXITCODE -eq 0) { $python = "-$v"; break }
+if (-not (Get-Command py -ErrorAction SilentlyContinue)) { throw 'Python launcher (py) bulunamadi.' }
+# Use the same default Python 3 launcher as local tests: py -3.
+# Probing absent -3.12/-3.13 runtimes can trigger terminating PowerShell errors.
+$python = '-3'
+try {
+  $detected = & py $python -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>&1
+  if ($LASTEXITCODE -ne 0) { throw 'Python 3 baslatilamadi.' }
+  $detectedVersion = [version]([string]$detected).Trim()
+  if ($detectedVersion -lt [version]'3.10' -or $detectedVersion -ge [version]'3.15') {
+    throw "Desteklenmeyen Python surumu: $detectedVersion (3.10-3.14 gerekli)."
+  }
+} catch {
+  throw "Python 3 algilanamadi. Once py -3 --version komutunu kontrol edin. Ayrinti: $_"
 }
-if (-not $python) { throw 'Python 3.12, 3.13 veya 3.14 kurulu degil. Windows kurulum paketini derlemek icin desteklenen Python gerekli.' }
-if (-not (Test-Path '.venv-build\Scripts\python.exe')) { & py $python -m venv .venv-build; if ($LASTEXITCODE -ne 0) { throw 'Sanal ortam olusturulamadi.' } }
+$venvPython = Join-Path $PSScriptRoot '.venv-build\Scripts\python.exe'
+if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
+  $venvVersion = & $venvPython -c 'import sys; print("%d.%d" % sys.version_info[:2])'
+  if ($LASTEXITCODE -ne 0 -or ([string]$venvVersion).Trim() -ne $detectedVersion.ToString(2)) {
+    throw 'Mevcut .venv-build farkli bir Python surumu kullaniyor. Bu klasoru yeniden olusturun.'
+  }
+} else {
+  & py $python -m venv .venv-build
+  if ($LASTEXITCODE -ne 0) { throw 'Sanal ortam olusturulamadi.' }
+}
 $exe = Join-Path $PSScriptRoot '.venv-build\Scripts\python.exe'
 & $exe -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw 'pip guncellemesi basarisiz.' }
