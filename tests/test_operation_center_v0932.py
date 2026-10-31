@@ -49,3 +49,9 @@ def test_exit_code_from_existing_worker_log():
     c.log(task,"Başarısız: package (kod 1603)")
     assert c.get(task).exit_code==1603
     assert "Çıkış kodu: 1603" in c.details(task)
+
+def test_diagnostic_line_is_bounded():
+    c=OperationCenter()
+    task=c.add("install","long output")
+    c.log(task,"x"*100000)
+    assert len(c.get(task).logs[0])==4000
