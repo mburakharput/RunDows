@@ -2515,11 +2515,29 @@ class Main(QMainWindow):
         widgets=self.findChildren(QLabel)+self.findChildren(QPushButton)+self.findChildren(QCheckBox)
         for widget in widgets:
             original=widget.property('rundows_tr_text')
-            if original is None:
-                original=widget.text()
+            displayed=widget.property('rundows_last_translation')
+            current=widget.text()
+            # Refresh original text when a worker or page changes the label.
+            if original is None or (displayed is not None and current != displayed):
+                original=current
                 widget.setProperty('rundows_tr_text',original)
-            widget.setText(translate(original,self.language))
+            translated=translate(original,self.language)
+            widget.setText(translated)
+            widget.setProperty('rundows_last_translation',translated)
+            tooltip=widget.toolTip()
+            if tooltip:
+                original_tip=widget.property('rundows_tr_tooltip')
+                if original_tip is None:
+                    original_tip=tooltip
+                    widget.setProperty('rundows_tr_tooltip',original_tip)
+                widget.setToolTip(translate(original_tip,self.language))
         # Combo item labels and table headers are not QLabel descendants.
+        for field in self.findChildren(QLineEdit):
+            original=field.property('rundows_tr_placeholder')
+            if original is None:
+                original=field.placeholderText()
+                field.setProperty('rundows_tr_placeholder',original)
+            field.setPlaceholderText(translate(original,self.language))
         for combo in self.findChildren(QComboBox):
             for index in range(combo.count()):
                 original=combo.itemData(index, Qt.ItemDataRole.UserRole + 12)
@@ -2549,8 +2567,8 @@ class Main(QMainWindow):
 
     def show_language_info(self):
         QMessageBox.information(self,'RunDows dil ayarı',
-            'RunDows arayüz dili Türkçedir.\\n\\n'
-            'Şu an başka bir dil paketi bulunmadığından değiştirilebilecek bir dil yoktur.')
+            'RunDows Türkçe ve İngilizce dil seçeneklerini destekler.\\n\\n'
+            'Dil tercihini Ayarlar bölümünden değiştirebilirsin.')
 
     def show_security_info(self):
         QMessageBox.information(self,'RunDows güvenlik ayarları',
