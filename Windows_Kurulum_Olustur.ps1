@@ -32,14 +32,18 @@ if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
 $exe = Join-Path $PSScriptRoot '.venv-build\Scripts\python.exe'
 & $exe -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw 'pip guncellemesi basarisiz.' }
-& $exe -m pip install -r requirements.txt pyinstaller pytest pytest-qt
+& $exe -m pip install -r requirements.txt pyinstaller pytest pytest-qt pillow
 if ($LASTEXITCODE -ne 0) { throw 'Python bagimliliklari kurulamadi.' }
 if (-not $SkipTests) {
   $env:QT_QPA_PLATFORM = 'offscreen'
   & $exe -m pytest tests -q
   if ($LASTEXITCODE -ne 0) { throw 'Testler basarisiz. Kurulum paketine devam edilmiyor.' }
 }
-& $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --add-data 'assets;assets' --collect-all nacl main.py
+& $exe build_icon.py
+if ($LASTEXITCODE -ne 0) { throw 'RunDows Windows simgesi olusturulamadi.' }
+$iconFile = Join-Path $PSScriptRoot 'build\rundows.ico'
+if (-not (Test-Path -LiteralPath $iconFile -PathType Leaf)) { throw 'Windows ICO dosyasi bulunamadi.' }
+& $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --icon $iconFile --add-data 'assets;assets' --collect-all nacl main.py
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller derlemesi basarisiz.' }
 $builtExe = Join-Path $PSScriptRoot 'dist\RunDows\RunDows.exe'
 $builtAssets = Join-Path $PSScriptRoot 'dist\RunDows\_internal\assets'
