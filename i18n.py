@@ -108,11 +108,64 @@ EN.update({
     "Sıfırla": "Reset",
 })
 
+EN.update({
+    "Sistem özeti henüz yenilenmedi.": "System overview has not been refreshed yet.",
+    "Bilgiler yalnızca görüntülenir; donanım ayarları değiştirilmez.": "Information is read-only; hardware settings are not changed.",
+    "Görünüm:": "View:",
+    "Tüm kaynaklarda ara": "Search all sources",
+    "Bilgisayarımdaki programları listele": "List installed programs",
+    "Program adını yazıp Enter’a bas: kaynaklar tek listede gösterilir.": "Enter an app name and press Enter to search across sources.",
+    "Sonuçları göster:": "Show results:",
+    "Kaynaklar ayrı gösterilir; aynı adlı yazılımlar otomatik olarak eşdeğer kabul edilmez.": "Sources are shown separately; apps with similar names are not assumed to be equivalent.",
+    "0 program seçildi": "0 apps selected",
+    "Seçimleri temizle": "Clear selections",
+    "Seçili programı kaldır": "Uninstall selected app",
+    "Seçilen Winget paketlerini kur  →": "Install selected Winget packages  →",
+    "Projeyi aç ↗": "Open project ↗",
+    "Kaynakta aç ↗": "Open at source ↗",
+    "Resmî sayfayı aç ↗": "Open official website ↗",
+    "Kurulum başlıyor…": "Starting installation…",
+    "Kurulamayan programlar · Resmî indirme sayfaları": "Failed installations · Official download pages",
+    "Tarama yapılmadı. Programları görmek için “Güncellemeleri tara” düğmesine bas.": "Not scanned yet. Select Scan updates to check installed apps.",
+    "Güncelleme işlemi": "Update process",
+    "Henüz işlem başlatılmadı.": "No operation started yet.",
+    "Başarısızları yeniden dene": "Retry failed",
+    "Ayrıntıları gizle": "Hide details",
+    "Kayıtlı profiller listeleniyor…": "Loading saved profiles…",
+    "Klasör yedeği oluştur": "Back up folder",
+    "Yedeği incele": "Inspect backup",
+    "Yedekten geri yükle": "Restore backup",
+    "Seçili yedeği incele": "Inspect selected backup",
+    "İşlem devam ediyor. Büyük dosyalarda biraz sürebilir.": "Processing. Large files may take longer.",
+    "Donanımı tara / yenile": "Scan / refresh hardware",
+    "Sürücü paketlerini listele": "List driver packages",
+    "Sürücüleri yedekle": "Back up drivers",
+    "Yedekleri incele / geri yükle": "Review / restore backups",
+    "Donanım ve Aygıtlar": "Hardware and devices",
+    "Henüz tarama yapılmadı. “Donanımı tara / yenile” düğmesini kullan.": "No scan yet. Select Scan / refresh hardware.",
+    "Seçili aygıtı Catalog’da ara": "Search catalog for selected device",
+    "Üretici desteği": "Manufacturer support",
+    "Sürücü Paketleri": "Driver packages",
+    "Paketleri görüntülemek için “Sürücü paketlerini listele” düğmesini kullan.": "Select List driver packages to view installed packages.",
+    "Yerel Sürücü Yedeği • INF İnceleme": "Local driver backup • INF review",
+    "“Yedekleri incele / geri yükle” ile bir klasör seç.": "Choose a folder using Review / restore backups.",
+    "Seçili INF uyumluluğunu denetle / yükle": "Verify / install selected INF",
+    "Sistem raporunu önizle": "Preview system report",
+    "İşlem kaydı kontrol ediliyor…": "Checking activity history…",
+    "Bu adım için manuel doğrulama gerekir.": "This step requires manual verification.",
+    "Henüz ilgili işlem kaydı yok; adımı kontrol et.": "No matching activity yet; review this step.",
+    "Windows yönetim merkezi": "Windows Management Center",
+    "RunDows dil ayarı": "RunDows language",
+    "RunDows arayüz dili Türkçedir.": "RunDows is available in Turkish and English.",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
     if text in EN:
         return EN[text]
+    if text.startswith("İşlem geçmişinde ") and " ilgili kayıt var;" in text:
+        return text.replace("İşlem geçmişinde ", "Activity history: ").replace(" ilgili kayıt var; tamamlanmayı sen onaylarsın.", " matching records; you confirm completion.")
     if text.endswith(" adım tamamlandı") and "/" in text:
         return text.replace(" adım tamamlandı", " steps completed")
     return text
