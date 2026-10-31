@@ -1420,8 +1420,9 @@ class Main(QMainWindow):
         self.upgrade_status.setText(('Tarama hatası: '+error) if error else (f'{len(items)} güncellenebilir paket bulundu.' if items else 'Winget tarafından listelenen güncelleme bulunamadı.'))
 
     def set_upgrade_busy(self,busy):
+        active=bool(busy or getattr(self,'_upgrade_scan_busy',False) or getattr(self,'_upgrade_busy',False))
         for name in ('upgrade_scan_btn','upgrade_all_btn','upgrade_start_btn'):
-            if hasattr(self,name):getattr(self,name).setEnabled(not busy)
+            if hasattr(self,name):getattr(self,name).setEnabled(not active)
 
     def visible_upgrades(self):
         """Return only currently filtered update entries."""
