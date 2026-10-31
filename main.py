@@ -2670,7 +2670,7 @@ class Main(QMainWindow):
                     continue  # Qt object already released
         for worker in self.findChildren(QThread):
             try:
-                if worker.isRunning() and worker not in active:active.append(worker)
+                if worker.isRunning():active.append('background thread')
             except RuntimeError:
                 continue
         if active:
