@@ -2081,16 +2081,20 @@ class Main(QMainWindow):
         self.driver_packages_summary.setText(heading+' devam ediyor…')
         worker=TaskWorker(operation,*args)
         self._driver_inline_task=worker
+        outcome={'succeeded':False,'result':None}
         def completed(result):
+            outcome['succeeded']=True
+            outcome['result']=result
             save_event('drivers','Tamamlandı',heading)
             self.driver_packages_summary.setText(heading+' tamamlandı.')
-            on_success(result)
         def failed(message):
             self.driver_packages_summary.setText(heading+' başarısız: '+message[:240])
         def finished():
             self._driver_inline_busy=False
             self._driver_inline_task=None
             worker.deleteLater()
+            if outcome['succeeded']:
+                on_success(outcome['result'])
         worker.succeeded.connect(completed);worker.failed.connect(failed);worker.finished.connect(finished)
         worker.start()
 
