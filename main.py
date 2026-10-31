@@ -886,7 +886,11 @@ class Main(QMainWindow):
         contents=self.operation_detail_text.toPlainText()
         if not contents:return
         target,_=QFileDialog.getSaveFileName(self,'Teknik kaydı dışa aktar','RunDows-islem-kaydi.txt','Metin (*.txt)')
-        if target:Path(target).write_text(contents,encoding='utf-8')
+        if target:
+            try:
+                Path(target).write_text(contents,encoding='utf-8')
+            except OSError as exc:
+                QMessageBox.warning(self,'Kayıt dışa aktarılamadı',safe_failure_detail(exc))
 
     def queue_logos(self, entries):
         """Merge search/update results and fetch asynchronously in bounded batches."""
