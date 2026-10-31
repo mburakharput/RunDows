@@ -20,4 +20,9 @@ def test_updates_enter_triggers_handler():
 
 
 def test_scan_tracks_successful_results():
-    assert 'self.upgrades_scanned_once=not bool(error)' in SOURCE
+    func = next(node for node in ast.walk(TREE) if isinstance(node, ast.FunctionDef) and node.name == 'show_scan_results')
+    body = ast.unparse(func)
+    assert 'self.upgrades_scanned_once = True' in body
+    assert 'if error:' in body
+    assert body.index('if error:') < body.index('self.upgrades_scanned_once = True')
+    assert 'return' in body.split('self.upgrades_scanned_once = True')[0]
