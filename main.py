@@ -926,6 +926,7 @@ class Main(QMainWindow):
     def apply_theme(self):
         self.setStyleSheet(DARK if self.theme=='dark' else LIGHT)
         self._refresh_nav_icons()
+        self.refresh_theme_controls()
         for i,b in enumerate(self.nav):b.setProperty('active',str(i==self.current).lower());b.style().unpolish(b);b.style().polish(b)
 
     def _refresh_nav_icons(self):
@@ -933,10 +934,24 @@ class Main(QMainWindow):
             state = 'active' if i==self.current else ('light' if self.theme=='light' else 'idle')
             self.nav[i].setIcon(QIcon(str(BASE / 'assets' / 'nav' / (symbol+'-'+state+'.svg'))))
 
-    def toggle_theme(self):
-        self.theme='light' if self.theme=='dark' else 'dark'
+    def set_theme(self,theme):
+        if theme not in ('light','dark'):
+            return
+        self.theme=theme
         self.prefs.setValue('theme',self.theme)
         self.apply_theme()
+
+    def refresh_theme_controls(self):
+        for name,theme in (('light_theme_button','light'),('dark_theme_button','dark')):
+            control=getattr(self,name,None)
+            if control is not None:
+                control.setObjectName('primary' if self.theme==theme else '')
+                control.setEnabled(self.theme!=theme)
+                control.style().unpolish(control)
+                control.style().polish(control)
+
+    def toggle_theme(self):
+        self.set_theme('light' if self.theme=='dark' else 'dark')
 
     def info(self,name):
         QMessageBox.information(self,'RunDows — Planlandı',f'{name}\n\nBu işlem için arayüz hazır. Gerçek sistem değişikliği sonraki sürümde, önizleme ve kullanıcı onayıyla eklenecek.')
@@ -2426,10 +2441,19 @@ class Main(QMainWindow):
         except OSError as exc:QMessageBox.warning(self,'Dışa aktarma hatası',str(exc))
     def settings(self,l):
         self.title(l,'Ayarlar','Görünüm ve kayıt alanı tercihleri.')
-        row=hbox(10);row.addWidget(label('Görünüm',13,True))
-        row.addWidget(button('Koyu / açık temayı değiştir',self.toggle_theme,True))
-        row.addStretch();l.addWidget(panel(row))
-        l.addWidget(label('Tema tercihi kaydedilir ve bir sonraki açılışta da korunur.',10,muted=True))
+        appearance=vbox(12)
+        appearance.addWidget(label('Görünüm',14,True))
+        appearance.addWidget(label('Uygulamanın görünümünü seç.',10,muted=True))
+        theme_row=hbox(10)
+        self.light_theme_button=button('☀  Açık tema',lambda:self.set_theme('light'))
+        self.dark_theme_button=button('☾  Koyu tema',lambda:self.set_theme('dark'))
+        theme_row.addWidget(self.light_theme_button)
+        theme_row.addWidget(self.dark_theme_button)
+        theme_row.addStretch()
+        appearance.addLayout(theme_row)
+        appearance.addWidget(label('Seçimin otomatik kaydedilir ve sonraki açılışta korunur.',10,muted=True))
+        l.addWidget(panel(appearance))
+        self.refresh_theme_controls()
         row=hbox(10);row.addWidget(button('Veri klasörünü aç',self.open_data_dir))
         row.addWidget(button('İşlem geçmişini aç',lambda:self.switch(8)))
         row.addStretch();l.addLayout(row)
