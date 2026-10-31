@@ -1,3 +1,19 @@
+# RunDows — Windows Yönetim Merkezi
+
+**Yayımlanan kararlı sürüm:** 0.9.31. **Geliştirme hedefi:** 0.9.32 (henüz yayımlanmadı).
+
+RunDows, Windows için PySide6 tabanlı program kurma/güncelleme, sürücü, yedekleme, kurulum asistanı ve bakım aracıdır. Uygulama içi RunDows güncellemeleri Ed25519 imza ve SHA-256 dosya bütünlüğü kontrolünden geçer. Kaynak kod özel depoda; kurulum dosyaları ayrı genel yayın deposundadır.
+
+## Geliştirici hızlı başlangıç
+
+Windows'ta: `py -m pip install -r requirements.txt`, ardından `py -m pytest -q tests` ve `py -3 main.py`. Windows sürücülerini veya kurulumu değiştiren özellikler gerçek Windows ortamında açık onayla ayrıca sınanmalıdır. GitHub Actions kullanıcı talebi olmadan başlatılmaz.
+
+## 0.9.32 geliştirme notu
+
+İlk aşamada görev bitişinde birbirinden bağımsız worker durumlarının karışması düzeltildi, cihaz ayrıntı sunumu `device_presentation.py` modülüne ayrıldı, İngilizce alan başlıkları tamamlandı ve güncelleme kurulumunun başlatılamaması durumundaki geçici dosya temizliği güçlendirildi. Bunlar yayımlanmış sürüm değil; Windows üzerinde son doğrulama gerektirir.
+
+---
+
 # RunDows v0.9.22
 
 > Önceki README ve kullanım bilgileri aşağıda korunmuştur. Değişiklikler için `RELEASE_NOTES_v0.9.22.md` dosyasına bakın.
