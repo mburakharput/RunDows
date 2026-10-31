@@ -237,6 +237,14 @@ EN.update({
     "İçe aktarılan profilde katalog dışı paketler varsa seçili sayısına dahildir; kurulumdan önce tüm kimlikler onay ekranında listelenir.": "Packages imported from outside the catalog count toward the selection; all package IDs are shown for approval before installation.",
 })
 
+EN.update({
+    "Sistem / anakart": "System / motherboard",
+    "Sorunlu": "Problem",
+    "Bilinmiyor": "Unknown",
+    "Winget tarafından listelenen güncelleme bulunamadı.": "No updates were reported by Winget.",
+    "Sorunlu aygıtlar listenin başında": "Devices with issues are listed first",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
@@ -267,7 +275,7 @@ def translate(text, language="tr"):
     if stripped.endswith(" kayıt gösteriliyor") and stripped.split(" ",1)[0].isdigit():
         return stripped.replace(" kayıt gösteriliyor"," records shown")
     if " aygıt gösteriliyor · " in stripped and " sorunlu · Toplam " in stripped:
-        return stripped.replace(" aygıt gösteriliyor · "," devices shown · ").replace(" sorunlu · Toplam "," with issues · Total ")
+        return stripped.replace(" aygıt gösteriliyor · "," devices shown · ").replace(" sorunlu · Toplam "," with issues · Total ").replace("Sorunlu aygıtlar listenin başında","Devices with issues are listed first")
     if stripped.endswith(" aygıt incelendi.") and stripped.split(" ",1)[0].isdigit():
         return stripped.replace(" aygıt incelendi."," devices inspected.")
     if stripped.endswith(" güncellenebilir paket bulundu.") and stripped.split(" ",1)[0].isdigit():
