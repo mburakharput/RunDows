@@ -888,6 +888,15 @@ class Main(QMainWindow):
     def refresh_operations(self):
         if not hasattr(self,'operation_table'):return
         table=self.operation_table
+        counts={state:sum(item.state==state for item in self.operation_center.items)
+                for state in ('queued','running','cancelling','success','failed','cancelled')}
+        if hasattr(self,'operation_summary'):
+            running=counts['running']+counts['cancelling']
+            if self.language=='en':
+                summary=f"Running: {running}  ·  Queued: {counts['queued']}  ·  Completed: {counts['success']}  ·  Failed: {counts['failed']}"
+            else:
+                summary=f"Devam eden: {running}  ·  Sırada: {counts['queued']}  ·  Başarılı: {counts['success']}  ·  Başarısız: {counts['failed']}"
+            self.operation_summary.setText(summary)
         old_id=getattr(self,'_operation_selected_id',None)
         selected=table.currentRow()
         if old_id is None and selected>=0 and table.item(selected,0):
@@ -1091,6 +1100,8 @@ class Main(QMainWindow):
             l.addWidget(panel(hero,True))
             opbox=vbox(6)
             opbox.addWidget(label('İşlem Merkezi · Son işlemler',13,True))
+            self.operation_summary=label('',10,muted=True)
+            opbox.addWidget(self.operation_summary)
             self.operation_status_filter=QtComboBox()
             self.operation_status_filter.addItems(['Tümü','Devam eden','Sıradaki','Başarılı','Başarısız','İptal edilen'])
             self.operation_status_filter.currentIndexChanged.connect(self.refresh_operations)
