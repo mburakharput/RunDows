@@ -2433,12 +2433,29 @@ class Main(QMainWindow):
         row=hbox(10);row.addWidget(button('Veri klasörünü aç',self.open_data_dir))
         row.addWidget(button('İşlem geçmişini aç',lambda:self.switch(8)))
         row.addStretch();l.addLayout(row)
-        self.grid(l,[self.tile('Dil','Türkçe'),self.tile('Güvenlik','Riskli işlemlerde kullanıcı onayı'),self.tile('Kayıt dizini',str(USER_DIR)),self.tile('Program güncellemeleri','Kullanıcı tarafından başlatılır')])
+        self.grid(l,[
+            self.tile('Dil','Türkçe',action=self.show_language_info),
+            self.tile('Güvenlik','Riskli işlemlerde kullanıcı onayı',action=self.show_security_info),
+            self.tile('Kayıt dizini',str(USER_DIR),action=self.open_data_dir),
+            self.tile('Program güncellemeleri','Kullanıcı tarafından başlatılır',action=lambda:self.switch(2))
+        ])
         row=hbox(10)
         row.addWidget(button('RunDows güncellemelerini denetle',self.check_self_update,True))
         row.addStretch();l.addLayout(row)
         l.addWidget(label('RunDows güncellemeleri yalnızca imza ve dosya bütünlüğü doğrulanırsa kurulabilir.',10,muted=True))
         l.addWidget(label('RunDows v'+APP_VERSION+'  •  Kur. Güncelle. Hazırla.',10,muted=True))
+    def show_language_info(self):
+        QMessageBox.information(self,'RunDows dil ayarı',
+            'RunDows arayüz dili Türkçedir.\\n\\n'
+            'Şu an başka bir dil paketi bulunmadığından değiştirilebilecek bir dil yoktur.')
+
+    def show_security_info(self):
+        QMessageBox.information(self,'RunDows güvenlik ayarları',
+            'Riskli sistem işlemleri kullanıcı onayı gerektirir.\\n\\n'
+            'RunDows güncellemelerinde Ed25519 imzası ve SHA-256 dosya özeti '
+            'doğrulanmadan kurulum başlatılmaz.\\n\\n'
+            'Bu güvenlik kontrolleri Ayarlar bölümünden kapatılamaz.')
+
     def check_self_update(self):
         if getattr(self,'self_update_worker',None) is not None and self.self_update_worker.isRunning():
             QMessageBox.information(self,'RunDows','Güncelleme kontrolü devam ediyor.')
