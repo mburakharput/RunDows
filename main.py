@@ -1586,7 +1586,12 @@ class Main(QMainWindow):
         worker.start()
 
     def show_scan_results(self,items,error):
-        self.set_upgrade_busy(False);self.upgrades_scanned_once=not bool(error);self.available_upgrades=items;self.selected_upgrades.clear();self.render_upgrades()
+        self.set_upgrade_busy(False)
+        if error:
+            self.upgrade_status.setText('Tarama başarısız: '+str(error)[:250]+' · Önceki başarılı tarama sonuçları korunuyor.')
+            self.refresh_dashboard()
+            return
+        self.upgrades_scanned_once=True;self.available_upgrades=items;self.selected_upgrades.clear();self.render_upgrades()
         self.queue_logos([('winget',item['id'],item['name']) for item in items])
         self.upgrade_status.setText(('Tarama hatası: '+error) if error else (f'{len(items)} güncellenebilir paket bulundu.' if items else 'Winget tarafından listelenen güncelleme bulunamadı.'))
         self.refresh_dashboard()
