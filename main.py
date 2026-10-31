@@ -1218,7 +1218,7 @@ class Main(QMainWindow):
         except (OSError,AttributeError,ValueError):return 'Bilgi alınamadı'
 
     def refresh_dashboard(self):
-        if not hasattr(self,'dashboard_metrics'):return
+        if not hasattr(self,'dashboard_recent'):return
         try:
             values,events=self.dashboard_snapshot()
             report=system_report()
