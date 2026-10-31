@@ -2354,7 +2354,8 @@ class Main(QMainWindow):
         try:
             state=json.loads((USER_DIR/'wizard-state.json').read_text(encoding='utf-8'))
             if not isinstance(state,dict) or not isinstance(state.get('completed'),list):return set()
-            return {n for n in state['completed'] if type(n) is int and 0<=n<8}
+            count=len(getattr(self,'wizard_steps',[]))
+            return {n for n in state['completed'] if type(n) is int and 0<=n<count}
         except (OSError,ValueError,TypeError):return set()
 
     def update_wizard_progress(self):
