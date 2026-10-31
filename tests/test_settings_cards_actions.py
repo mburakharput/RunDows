@@ -17,3 +17,11 @@ def test_security_information_does_not_offer_a_bypass():
     assert "QMessageBox.information" in functions["show_security_info"]
     assert "Ed25519" in functions["show_security_info"]
     assert "QMessageBox.information" in functions["show_language_info"]
+
+def test_appearance_uses_explicit_light_dark_controls():
+    assert "self.light_theme_button" in body
+    assert "self.dark_theme_button" in body
+    assert "self.refresh_theme_controls()" in body
+    functions = {n.name: ast.unparse(n) for n in ast.walk(TREE) if isinstance(n, ast.FunctionDef)}
+    assert "self.prefs.setValue('theme', self.theme)" in functions["set_theme"]
+    assert "control.setEnabled(self.theme != theme)" in functions["refresh_theme_controls"]
