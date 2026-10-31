@@ -1303,7 +1303,7 @@ class Main(QMainWindow):
     def preview_install(self):
         if not (self.selected or getattr(self, 'extra_packages', set())):QMessageBox.information(self,'RunDows','Kurulum için Winget kaynağından bir paket seç. GitHub projeleri ve dış kaynak bağlantıları doğrudan kurulamaz.');return
         if sys.platform!='win32':QMessageBox.warning(self,'Windows gerekli','Kurulum yalnızca Windows üzerinde çalışır.');return
-        if self.installer_worker and self.installer_worker.isRunning():return
+        if getattr(self,'_install_busy',False):return
         ids=sorted((self.selected | getattr(self, 'extra_packages', set())) - self.installed_catalog_ids)
         if not ids:QMessageBox.information(self,'RunDows','Seçilen paketler zaten yüklü.');return
         lines='\n'.join(f'• {next((row[0] for row in CATALOG if row[2]==pid),pid)}  ({pid})' for pid in ids)
@@ -1314,24 +1314,32 @@ class Main(QMainWindow):
         self.install_progress=QProgressBar();self.install_progress.setRange(0,len(ids));box.addWidget(self.install_progress)
         self.install_log=QTextEdit();self.install_log.setReadOnly(True);box.addWidget(self.install_log)
         cancel=button('Kurulumu durdur',self.cancel_install);box.addWidget(cancel)
+        self._install_busy=True
         self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
         self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid}')))
         self.installer_worker.completed.connect(self.install_finished)
-        self.install_dialog.finished.connect(lambda _:self.cancel_install() if self.installer_worker and self.installer_worker.isRunning() else None)
+        worker=self.installer_worker
+        def finished():
+            self._install_busy=False
+            self.installer_worker=None
+            worker.deleteLater()
+        worker.finished.connect(finished)
+        self.install_dialog.finished.connect(lambda _:self.cancel_install())
         self.installer_worker.start();self.install_dialog.show()
 
     def cancel_install(self):
-        if self.installer_worker and self.installer_worker.isRunning():
+        if getattr(self,'_install_busy',False) and self.installer_worker:
             self.installer_worker.cancel();self.install_label.setText('Durdurma isteği gönderildi…')
 
     def install_finished(self,success,failure):
         clear_owned_downloads(USER_DIR / 'temp-downloads')
         self.install_progress.setValue(min(self.install_progress.maximum(),success+failure))
-        self.install_label.setText(f'Tamamlandı: {success} başarılı, {failure} başarısız')
+        aborted=bool(self.installer_worker and self.installer_worker.abort)
+        self.install_label.setText(f'{"Durduruldu" if aborted else "Tamamlandı"}: {success} başarılı, {failure} başarısız')
         self.install_log.append(f'\nSONUÇ: {success} başarılı, {failure} başarısız')
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
-            fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'success':success,'failure':failure,'packages':self.installer_worker.ids},ensure_ascii=False)+'\n')
+            fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'success':success,'failure':failure,'cancelled':aborted,'packages':self.installer_worker.ids},ensure_ascii=False)+'\n')
 
     def updates(self,l):
         self.title(l,'Güncelleme Merkezi','Winget ile güncellemeleri tara, filtrele ve seçerek yükle.')
