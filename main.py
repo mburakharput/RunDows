@@ -2,7 +2,7 @@
 import json
 from i18n import translate
 from operation_feedback import operation_result, safe_failure_detail
-from operation_center import OperationCenter
+from operation_center import OperationCenter, redact
 from device_presentation import format_device_details
 import csv
 import zipfile
@@ -1550,7 +1550,7 @@ class Main(QMainWindow):
         self._install_busy=True
         self._install_operation_id=self.operation_begin('install',f'{len(ids)} program kurulumu')
         self.last_failed_installs=[]
-        self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
+        self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(lambda line:self.install_log.append(redact(line)))
         self.installer_worker.output.connect(lambda line:self.operation_log_line(self._install_operation_id,line))
         self.installer_worker.progress.connect(self.on_install_progress)
         self.installer_worker.package_result.connect(self.show_install_package_result)
@@ -1793,7 +1793,7 @@ class Main(QMainWindow):
         self._upgrade_operation_id=self.operation_begin('upgrade',f'{len(ids)} program güncellemesi')
         self._upgrade_total=len(ids);self._upgrade_stage_percent=0;self._upgrade_current=0
         self.upgrade_worker=UpgradeWorker(ids)
-        self.upgrade_worker.output.connect(self.upgrade_log.append)
+        self.upgrade_worker.output.connect(lambda line:self.upgrade_log.append(redact(line)))
         self.upgrade_worker.output.connect(lambda line:self.operation_log_line(self._upgrade_operation_id,line))
         self.upgrade_worker.output.connect(self.on_upgrade_output)
         self.upgrade_worker.progress.connect(self.on_upgrade_progress)
