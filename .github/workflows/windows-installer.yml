@@ -1,13 +1,13 @@
-name: RunDows | Windows installer -> public releases
+name: RunDows | Windows installer -> private artifact
 
-# Manual only: GitHub Actions quota is currently exhausted.
+# Manual only. No publish, release creation, or public source upload.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version, e.g. 0.9.28'
+        description: 'Must match main.py and release-config.json'
         required: true
-        default: '0.9.28'
+        default: '0.9.31'
 
 permissions:
   contents: read
@@ -22,39 +22,25 @@ jobs:
     steps:
       - name: Checkout private sources
         uses: actions/checkout@v4
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-      - name: Install dependencies
-        shell: pwsh
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller pytest pytest-qt
-      - name: Test
+      - name: Check requested release version
         shell: pwsh
         env:
-          QT_QPA_PLATFORM: offscreen
-        run: python -m pytest tests -q
-      - name: Build Windows app
-        shell: pwsh
-        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --add-data 'assets;assets' main.py
-      - name: Compile setup
-        shell: pwsh
-        env:
-          APP_VERSION: ${{ inputs.version }}
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          if (-not (Test-Path $iscc)) { throw 'Inno Setup 6 not found' }
-          if ($env:APP_VERSION -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') { throw 'Invalid version' }
-          & $iscc "/DAppVersion=$env:APP_VERSION" 'installer\rundows.iss'
-          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup build failed' }
+          $ErrorActionPreference = 'Stop'
+          $configured = (Get-Content release-config.json -Raw | ConvertFrom-Json).version
+          $source = Get-Content main.py -Raw -Encoding UTF8
+          $match = [regex]::Match($source, '(?m)^APP_VERSION\s*=\s*["'']([^"'']+)["'']')
+          if (-not $match.Success -or $env:REQUESTED_VERSION -ne $configured -or $match.Groups[1].Value -ne $configured) {
+            throw "Requested version, release-config.json and main.py must match."
+          }
+      - name: Build with the same verified Windows packaging script
+        shell: pwsh
+        run: ./Windows_Kurulum_Olustur.ps1
       - name: Generate SHA256
         shell: pwsh
         run: |
-          $file = Get-ChildItem 'output\*.exe' | Select-Object -First 1
-          if (-not $file) { throw 'Installer missing' }
+          $file = Get-Item "output\RunDows-${{ inputs.version }}-Setup-x64.exe"
           $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($file.Name)" | Set-Content -Encoding ascii 'output\SHA256SUMS.txt'
       - name: Store private build artifact
