@@ -53,3 +53,11 @@ def test_home_has_only_one_operation_history_surface():
     assert "l.addWidget(label('Son İşlemler',17,True))" not in page
     assert "operation_head.addWidget(self.operation_expand_toggle)" in page
     assert "button('İşlem geçmişi  →',lambda:self.switch(8))" in page
+
+def test_only_home_quick_actions_use_compact_tile_style():
+    page=SOURCE.split("    def build_page(self,i,l):",1)[1].split("    def dashboard_snapshot(self):",1)[0]
+    quick=page.split("            self.grid(l,[self.tile('Program kur'",1)[1].split("],3)",1)[0]
+    assert quick.count("compact=True") == 6
+    assert "def tile(self,name,desc,action=None,number=None,primary=False,compact=False):" in SOURCE
+    assert "if compact:shortcut.setFixedHeight(30)" in SOURCE
+    assert "card.setMaximumHeight(132)" in SOURCE
