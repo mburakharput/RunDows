@@ -1,5 +1,6 @@
 """RunDows 0.9.30 — Windows installation and management center."""
 import json
+from i18n import translate
 import csv
 import zipfile
 import re
@@ -830,7 +831,7 @@ class Main(QMainWindow):
         super().__init__(); self.setWindowTitle('RunDows — Kur. Güncelle. Hazırla.')
         if ICON.exists(): self.setWindowIcon(QIcon(str(ICON)))
         self.resize(1420,870); self.setMinimumSize(1030,660)
-        self.prefs=QSettings('RunDows','RunDows');self.theme=self.prefs.value('theme','dark');self.theme=self.theme if self.theme in ('dark','light') else 'dark';self.nav=[];self.pages=[];self.selected=set();self.extra_packages=set();self.current=0;self.icon_worker=None;self.installer_worker=None;self.scan_worker=None;self.upgrade_worker=None;self.available_upgrades=[];self.upgrades_scanned_once=False;self.selected_upgrades=set();self.installed_catalog_ids=set();self.catalog_scan_worker=None;self.catalog_scan_busy=False;self.installed_inventory=[];self.installed_source_filter='all';self.installer_mode='Gerekli Programlar';self.remote_items=[];self.github_items=[];self.extra_source_items=[];self.remote_search_worker=None;self.remote_query="";self.source_filter=None;self.dynamic_logo_worker=None;self.logo_pending={};self.logo_attempted=set()
+        self.prefs=QSettings('RunDows','RunDows');self.language=self.prefs.value('language','tr');self.language=self.language if self.language in ('tr','en') else 'tr';self.theme=self.prefs.value('theme','dark');self.theme=self.theme if self.theme in ('dark','light') else 'dark';self.nav=[];self.pages=[];self.selected=set();self.extra_packages=set();self.current=0;self.icon_worker=None;self.installer_worker=None;self.scan_worker=None;self.upgrade_worker=None;self.available_upgrades=[];self.upgrades_scanned_once=False;self.selected_upgrades=set();self.installed_catalog_ids=set();self.catalog_scan_worker=None;self.catalog_scan_busy=False;self.installed_inventory=[];self.installed_source_filter='all';self.installer_mode='Gerekli Programlar';self.remote_items=[];self.github_items=[];self.extra_source_items=[];self.remote_search_worker=None;self.remote_query="";self.source_filter=None;self.dynamic_logo_worker=None;self.logo_pending={};self.logo_attempted=set()
         try:
             cache=LOGOS/'resolved-logo-map.json'
             if cache.is_file():
@@ -839,7 +840,7 @@ class Main(QMainWindow):
                                        if '\0' in key and Path(path).is_file()})
         except (OSError,ValueError,TypeError):
             pass
-        self._ui();self.apply_theme();self.switch(0)
+        self._ui();self.apply_theme();self.switch(0);self.apply_language()
         from PySide6.QtCore import QTimer
         QTimer.singleShot(1000, self.auto_fetch_icons)
         QTimer.singleShot(1500, lambda: self.queue_logos([("winget",pid,name) for name,_,pid,_ in CATALOG]))
@@ -917,6 +918,7 @@ class Main(QMainWindow):
 
     def switch(self,index):
         self.current=index;self.stack.setCurrentIndex(index)
+        self.apply_language()
         self._refresh_nav_icons()
         if index == 0: self.refresh_dashboard()
         if index == 8: self.refresh_history()
@@ -2458,6 +2460,15 @@ class Main(QMainWindow):
         row=hbox(10);row.addWidget(button('Veri klasörünü aç',self.open_data_dir))
         row.addWidget(button('İşlem geçmişini aç',lambda:self.switch(8)))
         row.addStretch();l.addLayout(row)
+        lang_row=hbox(10)
+        lang_row.addWidget(label('Dil / Language',12,True))
+        self.language_combo=QComboBox()
+        self.language_combo.addItem('Türkçe', 'tr')
+        self.language_combo.addItem('English', 'en')
+        self.language_combo.setCurrentIndex(1 if self.language=='en' else 0)
+        self.language_combo.currentIndexChanged.connect(lambda _:self.set_language(self.language_combo.currentData()))
+        lang_row.addWidget(self.language_combo)
+        lang_row.addStretch();l.addLayout(lang_row)
         self.grid(l,[
             self.tile('Dil','Türkçe',action=self.show_language_info),
             self.tile('Güvenlik','Riskli işlemlerde kullanıcı onayı',action=self.show_security_info),
@@ -2469,6 +2480,26 @@ class Main(QMainWindow):
         row.addStretch();l.addLayout(row)
         l.addWidget(label('RunDows güncellemeleri yalnızca imza ve dosya bütünlüğü doğrulanırsa kurulabilir.',10,muted=True))
         l.addWidget(label('RunDows v'+APP_VERSION+'  •  Kur. Güncelle. Hazırla.',10,muted=True))
+    def set_language(self,language):
+        if language not in ('tr','en'):
+            return
+        self.language=language
+        self.prefs.setValue('language',language)
+        self.apply_language()
+
+    def apply_language(self):
+        # Keep the original Turkish text so switching languages is reversible.
+        for widget in self.findChildren((QLabel,QPushButton,QCheckBox)):
+            original=widget.property('rundows_tr_text')
+            if original is None:
+                original=widget.text()
+                widget.setProperty('rundows_tr_text',original)
+            widget.setText(translate(original,self.language))
+        if hasattr(self,'language_combo'):
+            self.language_combo.blockSignals(True)
+            self.language_combo.setCurrentIndex(1 if self.language=='en' else 0)
+            self.language_combo.blockSignals(False)
+
     def show_language_info(self):
         QMessageBox.information(self,'RunDows dil ayarı',
             'RunDows arayüz dili Türkçedir.\\n\\n'
