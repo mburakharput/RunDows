@@ -853,7 +853,13 @@ class Main(QMainWindow):
         def start():
             self.operation_center.update(operation_id,state='running',stage='Başlatılıyor')
             self.refresh_operations()
-            worker.start()
+            try:
+                worker.start()
+            except Exception as exc:
+                self.operation_center.log(operation_id, f"Worker start failed: {type(exc).__name__}: {exc}")
+                self.operation_center.update(operation_id,state='failed',stage='İşlem başlatılamadı')
+                self.refresh_operations()
+                self.operation_queue.finish(operation_id)
         worker.finished.connect(lambda:self.operation_queue.finish(operation_id))
         queued=not self.operation_queue.submit(operation_id,start)
         if queued:
