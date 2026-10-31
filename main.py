@@ -50,6 +50,33 @@ OFFICIAL_DOWNLOADS = [
     ('NVIDIA Yazılımları','NVIDIA','https://www.nvidia.com/en-us/software/','Araçlar'),
 ]
 
+# Official links are shown only when the matching Winget installation fails.
+WINGET_FALLBACK_PAGES = {
+    'Google.Chrome':'https://www.google.com/chrome/',
+    'Mozilla.Firefox':'https://www.mozilla.org/firefox/new/',
+    'Microsoft.Edge':'https://www.microsoft.com/edge/download',
+    'VideoLAN.VLC':'https://www.videolan.org/vlc/download-windows.html',
+    '7zip.7zip':'https://www.7-zip.org/download.html',
+    'RARLab.WinRAR':'https://www.rarlab.com/download.htm',
+    'Microsoft.VisualStudioCode':'https://code.visualstudio.com/download',
+    'Git.Git':'https://git-scm.com/downloads/win',
+    'Notepad++.Notepad++':'https://notepad-plus-plus.org/downloads/',
+    'GIMP.GIMP':'https://www.gimp.org/downloads/',
+    'OBSProject.OBSStudio':'https://obsproject.com/download',
+    'Microsoft.PowerToys':'https://learn.microsoft.com/windows/powertoys/install',
+    'voidtools.Everything':'https://www.voidtools.com/downloads/',
+    'ShareX.ShareX':'https://getsharex.com/',
+    'SumatraPDF.SumatraPDF':'https://www.sumatrapdfreader.org/download-free-pdf-viewer',
+    'TheDocumentFoundation.LibreOffice':'https://www.libreoffice.org/download/download-libreoffice/',
+    'KeePassXCTeam.KeePassXC':'https://keepassxc.org/download/',
+    'Bitwarden.Bitwarden':'https://bitwarden.com/download/',
+    'Brave.Brave':'https://brave.com/download/',
+    'Telegram.TelegramDesktop':'https://desktop.telegram.org/',
+    'Zoom.Zoom':'https://zoom.us/download',
+    'Audacity.Audacity':'https://www.audacityteam.org/download/',
+    'HandBrake.HandBrake':'https://handbrake.fr/downloads.php',
+}
+
 # Catalog entries are exact winget IDs; app installation always requires confirmation.
 CATALOG = [
     ("Google Chrome", "Google", "Google.Chrome", "İnternet"),
@@ -425,6 +452,7 @@ class InstallWorker(QThread):
     output=Signal(str)
     progress=Signal(int,int,str)
     completed=Signal(int,int)
+    failed_packages=Signal(list)
     def __init__(self, ids):
         super().__init__();self.ids=list(ids);self.abort=False;self.process=None
     def cancel(self):
@@ -432,7 +460,7 @@ class InstallWorker(QThread):
         if self.process and self.process.poll() is None:
             self.process.terminate()
     def run(self):
-        ok=0;failed=0
+        ok=0;failed=0;failed_ids=[]
         for number,pid in enumerate(self.ids,1):
             if self.abort:break
             self.progress.emit(number,len(self.ids),pid)
@@ -446,10 +474,13 @@ class InstallWorker(QThread):
                     if self.abort:break
                 ret=self.process.wait()
                 if ret==0 and not self.abort:ok+=1
-                else:failed+=1;self.output.emit('İşlem başarısız: '+pid+' (kod '+str(ret)+')')
+                else:
+                    failed+=1;failed_ids.append(pid)
+                    self.output.emit('İşlem başarısız: '+pid+' (kod '+str(ret)+')')
             except OSError as exc:
-                failed+=1;self.output.emit('Başlatılamadı: '+str(exc))
+                failed+=1;failed_ids.append(pid);self.output.emit('Başlatılamadı: '+str(exc))
             finally:self.process=None
+        self.failed_packages.emit(failed_ids)
         self.completed.emit(ok,failed)
 
 
@@ -1417,10 +1448,14 @@ class Main(QMainWindow):
         box=QVBoxLayout(self.install_dialog);self.install_label=label('Kurulum başlıyor…',12,True);box.addWidget(self.install_label)
         self.install_progress=QProgressBar();self.install_progress.setRange(0,len(ids));box.addWidget(self.install_progress)
         self.install_log=QTextEdit();self.install_log.setReadOnly(True);box.addWidget(self.install_log)
+        self.install_fallback_box=QWidget();self.install_fallback_layout=vbox(5)
+        self.install_fallback_box.setLayout(self.install_fallback_layout)
+        self.install_fallback_box.hide();box.addWidget(self.install_fallback_box)
         self.install_cancel_btn=button('Kurulumu durdur',self.cancel_install);box.addWidget(self.install_cancel_btn)
         self._install_busy=True
         self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
         self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid}')))
+        self.installer_worker.failed_packages.connect(self.show_failed_install_links)
         self.installer_worker.completed.connect(self.install_finished)
         worker=self.installer_worker
         def finished():
@@ -1435,6 +1470,18 @@ class Main(QMainWindow):
         if getattr(self,'_install_busy',False) and self.installer_worker:
             self.installer_worker.cancel();self.install_label.setText('Durdurma isteği gönderildi…')
             self.install_cancel_btn.setEnabled(False)
+
+    def show_failed_install_links(self,failed_ids):
+        links=[(next((item[0] for item in CATALOG if item[2]==pid),pid),WINGET_FALLBACK_PAGES[pid])
+               for pid in failed_ids if pid in WINGET_FALLBACK_PAGES]
+        if not links:return
+        self.install_fallback_layout.addWidget(label('Kurulamayan programlar · Resmî indirme sayfaları',12,True))
+        for name,url in links:
+            self.install_fallback_layout.addWidget(
+                button(name+' — Resmî sayfayı aç ↗',
+                       lambda _checked=False,link=url:QDesktopServices.openUrl(QUrl(link))))
+        self.install_fallback_box.show()
+        self.install_log.append('Kurulamayan paketler için resmî indirme bağlantıları sunuldu. İndirme ve kurulum otomatik başlatılmaz.')
 
     def install_finished(self,success,failure):
         self.install_cancel_btn.setEnabled(False)
