@@ -82,13 +82,18 @@ class OperationCenter:
             del item.logs[:-self.max_log_lines]
         return True
 
-    def details(self, operation_id):
+    def details(self, operation_id, language="tr"):
         item = self.get(operation_id)
         if item is None:
             return ""
-        header = f"{item.kind}: {item.name}\nDurum: {item.state}\nAşama: {item.stage}\nYüzde: {item.percent}%"
+        english = language == "en"
+        state = state_label(item.state, language)
+        if english:
+            header = f"{item.kind}: {item.name}\nStatus: {state}\nStage: {item.stage}\nProgress: {item.percent}%"
+        else:
+            header = f"{item.kind}: {item.name}\nDurum: {state}\nAşama: {item.stage}\nYüzde: {item.percent}%"
         if item.exit_code is not None:
-            header += f"\nÇıkış kodu: {item.exit_code}"
+            header += f"\n{'Exit code' if english else 'Çıkış kodu'}: {item.exit_code}"
         return redact(header + "\n" + "\n".join(item.logs))
 
     def _trim(self):
