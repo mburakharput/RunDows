@@ -28,3 +28,9 @@ def test_thread_finished_callback_clears_worker_after_real_completion():
 
 def test_uninstall_notice_points_to_refresh_action():
     assert 'Listeyi yenile düğmesine basın.' in method('uninstall_selected_installed')
+
+def test_refresh_is_disabled_during_scan_and_restored_after_finished():
+    code=method('scan_catalog_installed')
+    assert 'self.refresh_installed_button.setEnabled(False)' in code
+    assert 'self.refresh_installed_button.setEnabled(True)' in code
+    assert code.index('self.refresh_installed_button.setEnabled(True)') > code.index('def finished():')
