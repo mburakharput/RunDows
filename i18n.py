@@ -242,16 +242,16 @@ def translate(text, language="tr"):
         return text
     if text in EN:
         return EN[text]
-    match=re.fullmatch(r"(\\d+) sonuç · (\\d+) aynı adla farklı kaynak eşleşmesi\\. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez\\.",text)
+    match=re.fullmatch(r"(\d+) sonuç · (\d+) aynı adla farklı kaynak eşleşmesi\. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez\.",text)
     if match:
         return f"{match.group(1)} results · {match.group(2)} cross-source name matches. Source identities are preserved; security or version equivalence is not guaranteed."
-    match=re.fullmatch(r"(\\d+) kurulabilir Winget paketi seçildi",text)
+    match=re.fullmatch(r"(\d+) kurulabilir Winget paketi seçildi",text)
     if match:
         return f"{match.group(1)} installable Winget packages selected"
-    match=re.fullmatch(r"(\\d+) başarılı / (\\d+) başarısız",text)
+    match=re.fullmatch(r"(\d+) başarılı / (\d+) başarısız",text)
     if match:
         return f"{match.group(1)} successful / {match.group(2)} failed"
-    match=re.fullmatch(r"(\\d+) aygıt incelendi\\.",text)
+    match=re.fullmatch(r"(\d+) aygıt incelendi\.",text)
     if match:
         return f"{match.group(1)} devices inspected."
     if text.startswith("Sürücü envanteri · "):
@@ -259,7 +259,7 @@ def translate(text, language="tr"):
     if text.startswith("Donanım taraması · "):
         return text.replace("Donanım taraması · ","Hardware scan · ",1)
     stripped=text.strip()
-    numbered=re.fullmatch(r"(\\d{2})(\\s+)(.+)",stripped)
+    numbered=re.fullmatch(r"(\d{2})(\s+)(.+)",stripped)
     if numbered and numbered.group(3) in EN:
         return numbered.group(1)+numbered.group(2)+EN[numbered.group(3)]
     if stripped in EN:
