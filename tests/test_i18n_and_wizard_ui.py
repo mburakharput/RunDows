@@ -99,3 +99,12 @@ def test_dynamic_catalog_driver_text_localized():
     assert module.translate("Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.","en").startswith("Review hardware")
     assert module.translate("Aygıt seçildiğinde bilgileri burada gösterilir.","en").startswith("Device details")
     assert module.translate("Paket yöneticisi · kurulum onaylı","en").startswith("Package manager")
+
+def test_dashboard_last_checked_message_uses_selected_language():
+    from importlib.util import spec_from_file_location,module_from_spec
+    spec=spec_from_file_location("rundows_dashboard_i18n",ROOT/"i18n.py")
+    module=module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.translate("Son kontrol: ","en")=="Last checked: "
+    assert module.translate(" · Sistem, disk, Winget ve işlem geçmişi yenilendi.","en").startswith(" · System")
+    assert "self.dashboard_last_refresh.setText(translate('Son kontrol: ',self.language)" in method("refresh_dashboard")
