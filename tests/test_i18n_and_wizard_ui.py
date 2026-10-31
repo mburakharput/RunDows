@@ -84,7 +84,10 @@ def test_translation_of_real_world_screenshot_cases():
     assert mod.translate("1 başarılı / 0 başarısız","en")=="1 successful / 0 failed"
     assert mod.translate("23 sonuç · 0 aynı adla farklı kaynak eşleşmesi. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez.","en").startswith("23 results")
     assert mod.translate("0 kurulabilir Winget paketi seçildi","en")=="0 installable Winget packages selected"
-    assert "translate(str(item),self.language) if col==2" in (ROOT/"main.py").read_text(encoding="utf-8")
+    # The duplicate home history table was removed; status translations remain supported.
+    main=(ROOT/"main.py").read_text(encoding="utf-8")
+    assert "self.dashboard_recent" not in main
+    assert "state_label(item.state,self.language)" in main
 
 def test_dynamic_catalog_driver_text_localized():
     main=(ROOT/"main.py").read_text(encoding="utf-8")
