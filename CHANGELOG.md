@@ -1,5 +1,8 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Dil geçişinde İşlem Geçmişi tablosunun seçili kaydı, kayıt alanları üzerinden tekrar bulunarak korunuyor. Qt tablo testi eklendi.
+
+
 - Türkçe/İngilizce geçişi sırasında seçili aygıt, cihaz örnek kimliği; seçili güncelleme satırı, Winget paket kimliği üzerinden yeniden bulunarak korunuyor.
 - Liste sırası değişse bile yanlış satıra odaklanılmaması için gerçek Qt tablolarını kullanan seçim testi eklendi.
 
