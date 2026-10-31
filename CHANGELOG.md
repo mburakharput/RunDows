@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Donanım taraması, aygıt sorun açıklaması, güncelleme aşamaları ve kurulum/güncelleme durdurma geri bildirimleri seçili dilde gösteriliyor.
+- Çalışma sırasında oluşturulan bu metinler için regresyon testleri eklendi.
+
+
 - Dil geçişinde İşlem Geçmişi tablosunun seçili kaydı, kayıt alanları üzerinden tekrar bulunarak korunuyor. Qt tablo testi eklendi.
 
 
