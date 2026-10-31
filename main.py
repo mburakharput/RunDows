@@ -54,6 +54,18 @@ CATALOG = [
     ("Notepad++", "Notepad++", "Notepad++.Notepad++", "Araçlar"),
     ("GIMP", "GIMP", "GIMP.GIMP", "Medya"),
     ("OBS Studio", "OBS Project", "OBSProject.OBSStudio", "Medya"),
+    ("Microsoft PowerToys", "Microsoft", "Microsoft.PowerToys", "Verimlilik"),
+    ("Everything", "voidtools", "voidtools.Everything", "Verimlilik"),
+    ("ShareX", "ShareX Team", "ShareX.ShareX", "Verimlilik"),
+    ("SumatraPDF", "SumatraPDF", "SumatraPDF.SumatraPDF", "Ofis"),
+    ("LibreOffice", "The Document Foundation", "TheDocumentFoundation.LibreOffice", "Ofis"),
+    ("KeePassXC", "KeePassXC Team", "KeePassXCTeam.KeePassXC", "Güvenlik"),
+    ("Bitwarden", "Bitwarden", "Bitwarden.Bitwarden", "Güvenlik"),
+    ("Brave", "Brave Software", "Brave.Brave", "İnternet"),
+    ("Telegram Desktop", "Telegram", "Telegram.TelegramDesktop", "İletişim"),
+    ("Zoom Workplace", "Zoom", "Zoom.Zoom", "İletişim"),
+    ("Audacity", "Audacity", "Audacity.Audacity", "Medya"),
+    ("HandBrake", "HandBrake", "HandBrake.HandBrake", "Medya"),
 ]
 
 # A curated set of icon identifiers from the Simple Icons open-source collection.
@@ -1048,7 +1060,7 @@ class Main(QMainWindow):
         self.refresh_inventory_tab_labels()
 
         bar=hbox();self.search=QLineEdit();self.search.setPlaceholderText('Program ara...');self.search.textChanged.connect(self.refresh_catalog);self.search.returnPressed.connect(lambda: self.search_winget() if self.installer_mode=='Arama Sonuçları' else self.refresh_catalog());bar.addWidget(self.search,1)
-        self.cat=QComboBox();self.cat.addItems(['Tüm kategoriler','İnternet','Medya','Araçlar','Geliştirme']);self.cat.currentIndexChanged.connect(self.refresh_catalog);bar.addWidget(self.cat);l.addLayout(bar)
+        self.cat=QComboBox();self.cat.addItems(['Tüm kategoriler','İnternet','Medya','Araçlar','Geliştirme','Verimlilik','Ofis','Güvenlik','İletişim']);self.cat.currentIndexChanged.connect(self.refresh_catalog);bar.addWidget(self.cat);l.addLayout(bar)
         self.install_help=label('Gerçek kurulum yalnızca Windows üzerinde winget hazırsa ve açık onay verirsen başlar. GitHub ve diğer kaynak sonuçları otomatik kurulmaz.',10,muted=True);l.addWidget(self.install_help)
         self.install_actions=QWidget();icons=hbox();icons.addWidget(button('Tüm kaynaklarda ara',self.search_winget,True));icons.addWidget(button('Winget durumunu denetle',self.check_winget));icons.addWidget(button('Bilgisayarımdaki programları listele',self.open_installed_inventory));icons.addStretch();self.install_actions.setLayout(icons);l.addWidget(self.install_actions)
         self.discovery_panel=QWidget();sources=hbox()
