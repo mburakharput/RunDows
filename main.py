@@ -1476,6 +1476,9 @@ class Main(QMainWindow):
         if answer!=QMessageBox.StandardButton.Yes:return
         try:
             subprocess.Popen(cmd,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            operation_id=self.operation_begin('uninstall',item['name'])
+            self.operation_center.update(operation_id,stage='Kaldırıcı açıldı; sonuç Windows üzerinden doğrulanmalı')
+            self.refresh_operations()
             save_event('uninstall','Başlatıldı',item['name'])
             self.installed_note.setText('Kaldırıcı başlatıldı. İşlem bittikten sonra Listeyi yenile düğmesine basın.')
             self.statusBar().showMessage('Kaldırma bitince Yüklü Programlar > Listeyi yenile ile envanteri güncelleyin.',10000)
@@ -1541,6 +1544,7 @@ class Main(QMainWindow):
         self.install_fallback_box.hide();box.addWidget(self.install_fallback_box)
         self.install_cancel_btn=button('Kurulumu durdur',self.cancel_install);box.addWidget(self.install_cancel_btn)
         self._install_busy=True
+        self._install_operation_id=self.operation_begin('install',f'{len(ids)} program kurulumu')
         self.last_failed_installs=[]
         self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
         self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid} kuruluyor…')))
@@ -1590,6 +1594,7 @@ class Main(QMainWindow):
         aborted=bool(self.installer_worker and self.installer_worker.abort)
         self.install_label.setText(operation_result(success,failure,aborted,self.language))
         self.install_log.append('\n'+translate('SONUÇ: ',self.language)+operation_result(success,failure,aborted,self.language))
+        self.operation_finish(self._install_operation_id,success,failure,aborted)
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
             fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'success':success,'failure':failure,'cancelled':aborted,'packages':self.installer_worker.ids,'failed_packages':getattr(self,'last_failed_installs',[])},ensure_ascii=False)+'\n')
@@ -1767,6 +1772,7 @@ class Main(QMainWindow):
         self.upgrade_cancel_btn.setEnabled(True)
         self.retry_failed_btn.setEnabled(False)
         self.last_failed_upgrades=[]
+        self._upgrade_operation_id=self.operation_begin('upgrade',f'{len(ids)} program güncellemesi')
         self._upgrade_total=len(ids);self._upgrade_stage_percent=0;self._upgrade_current=0
         self.upgrade_worker=UpgradeWorker(ids)
         self.upgrade_worker.output.connect(self.upgrade_log.append)
@@ -1811,6 +1817,8 @@ class Main(QMainWindow):
         self._upgrade_current=index
         self._upgrade_stage_percent=0
         self.upgrade_label.setText(f'{index}/{total}: {pid}')
+        self.operation_center.update(self._upgrade_operation_id,stage=f'{index}/{total}: {pid}',percent=round(100*(index-1)/max(1,total)))
+        self.refresh_operations()
         self.upgrade_stage_label.setText(translate('Aranıyor · aşama tahmini',self.language))
         self.upgrade_progress.setValue(round(100*(index-1)/total))
 
@@ -1834,6 +1842,7 @@ class Main(QMainWindow):
         if not aborted and not failed:self.upgrade_progress.setValue(100)
         self.upgrade_label.setText(operation_result(ok,failed,aborted,self.language))
         self.upgrade_log.append('\n'+translate('SONUÇ: ',self.language)+operation_result(ok,failed,aborted,self.language))
+        self.operation_finish(self._upgrade_operation_id,ok,failed,aborted)
         self.upgrade_stage_label.setText(translate('Durduruldu' if aborted else ('Tamamlandı' if not failed else 'Bazı paketler başarısız'),self.language))
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
@@ -2168,6 +2177,7 @@ class Main(QMainWindow):
         if getattr(self,'_driver_inline_busy',False):
             self.driver_packages_summary.setText(translate('Bir sürücü işlemi hâlâ devam ediyor.',self.language));return
         self._driver_inline_busy=True
+        operation_id=self.operation_begin('driver',heading)
         self.driver_packages_summary.setText(translate(heading,self.language)+translate(' devam ediyor…',self.language))
         worker=TaskWorker(operation,*args)
         self._driver_inline_task=self.retain_worker(worker)
@@ -2175,9 +2185,12 @@ class Main(QMainWindow):
         def completed(result):
             outcome['succeeded']=True
             outcome['result']=result
+            self.operation_finish(operation_id,1)
             save_event('drivers','Tamamlandı',heading)
             self.driver_packages_summary.setText(translate(heading,self.language)+translate(' tamamlandı.',self.language))
         def failed(message):
+            self.operation_center.log(operation_id,message)
+            self.operation_finish(operation_id,0,1)
             self.driver_packages_summary.setText(translate(heading,self.language)+translate(' başarısız: ',self.language)+safe_failure_detail(message,240))
         def finished():
             self._driver_inline_busy=False
