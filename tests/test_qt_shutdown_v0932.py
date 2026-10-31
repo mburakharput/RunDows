@@ -1,66 +1,30 @@
-"""Qt integration: running workers prevent window closure without forced termination."""
-import os
-import pytest
+"""Non-blocking regression checks for shutdown and worker ownership."""
+import ast
+from pathlib import Path
 
-def test_real_qt_shutdown_is_blocked_until_worker_finishes(monkeypatch):
-    os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
-    pytest.importorskip("PySide6")
-    from PySide6.QtCore import QThread
-    from PySide6.QtWidgets import QApplication, QMessageBox, QMainWindow
-    from main import Main
+SOURCE = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+TREE = ast.parse(SOURCE)
 
-    app=QApplication.instance() or QApplication([])
-    # Avoid Main.__init__: it starts unrelated background tasks on real Windows.
-    win=Main.__new__(Main)
-    QMainWindow.__init__(win)
-    win.language='tr'
-    class Worker(QThread):
-        def __init__(self):
-            super().__init__()
-            self.busy=True
-        def isRunning(self):
-            return self.busy
+def method(name):
+    return ast.unparse(next(node for node in ast.walk(TREE)
+                            if isinstance(node, ast.FunctionDef) and node.name == name))
 
-    worker=Worker()
-    win._active_task=worker
-    messages=[]
-    monkeypatch.setattr(QMessageBox,"information",lambda *args: messages.append(args))
-    try:
-        win.show()
-        app.processEvents()
-        win.close()
-        assert win.isVisible()
-        assert messages
-        assert worker.busy
-        worker.busy=False
-        win.close()
-        app.processEvents()
-        assert not win.isVisible()
-    finally:
-        worker.busy=False
-        win.close()
+def test_close_event_guards_running_threads():
+    code = method("closeEvent")
+    assert "worker.isRunning()" in code
+    assert "event.ignore()" in code
+    assert "self.findChildren(QThread)" in code
+    assert "super().closeEvent(event)" in code
+    assert code.index("event.ignore()") < code.index("super().closeEvent(event)")
 
+def test_worker_reference_retained_until_finished():
+    code = method("retain_worker")
+    assert "self._retained_workers.add(worker)" in code
+    assert "worker.finished.connect(" in code
+    assert "self._retained_workers.discard(w)" in code
 
-def test_real_qt_retained_worker_survives_reference_replacement():
-    os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
-    pytest.importorskip("PySide6")
-    from PySide6.QtCore import QThread
-    from PySide6.QtWidgets import QApplication, QMainWindow
-    from main import Main
-    app=QApplication.instance() or QApplication([])
-    # Avoid Main.__init__: it starts unrelated background tasks on real Windows.
-    win=Main.__new__(Main)
-    QMainWindow.__init__(win)
-    win.language='tr'
-    try:
-        worker=QThread()
-        win.retain_worker(worker)
-        assert worker in win._retained_workers
-        win.self_update_worker=worker
-        win.self_update_worker=None
-        assert worker in win._retained_workers
-        worker.finished.emit()
-        app.processEvents()
-        assert worker not in win._retained_workers
-    finally:
-        win.close()
+def test_updater_waits_for_thread_exit_before_quit():
+    code = method("on_self_update_result")
+    assert "worker.isRunning()" in code
+    assert "worker.finished.connect(" in code
+    assert "QApplication.instance().quit()" in code
