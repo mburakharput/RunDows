@@ -1134,7 +1134,7 @@ class Main(QMainWindow):
             hero.addWidget(self.dashboard_last_refresh)
             l.addWidget(panel(hero))
             l.addWidget(label('Hızlı İşlemler',17,True))
-            self.grid(l,[self.tile('Program kur','Yazılımları seç ve kuyruğu hazırla',(1,,compact=True)),self.tile('Güncellemeleri kontrol et','Yüklü sürümleri karşılaştır',(2,,compact=True)),self.tile('Kurulum profili oluştur','Bilgisayar tercihlerini kaydet',(3,,compact=True)),self.tile('Dosyaları yedekle','Klasör tercihlerini yönet',(4,,compact=True)),self.tile('Sürücüleri kontrol et','Donanım sürücülerini incele',(5,,compact=True)),self.tile('Kurulum asistanı','Yeni Windows kurulumunu planla',(7,),compact=True)],3)
+            self.grid(l,[self.tile('Program kur','Yazılımları seç ve kuyruğu hazırla',(1,),compact=True),self.tile('Güncellemeleri kontrol et','Yüklü sürümleri karşılaştır',(2,),compact=True),self.tile('Kurulum profili oluştur','Bilgisayar tercihlerini kaydet',(3,),compact=True),self.tile('Dosyaları yedekle','Klasör tercihlerini yönet',(4,),compact=True),self.tile('Sürücüleri kontrol et','Donanım sürücülerini incele',(5,),compact=True),self.tile('Kurulum asistanı','Yeni Windows kurulumunu planla',(7,),compact=True)],3)
             opbox=vbox(6)
             operation_head=hbox(6)
             operation_head.addWidget(label('İşlem Merkezi · Son işlemler',13,True))
