@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Türkçe/İngilizce geçişi sırasında seçili aygıt, cihaz örnek kimliği; seçili güncelleme satırı, Winget paket kimliği üzerinden yeniden bulunarak korunuyor.
+- Liste sırası değişse bile yanlış satıra odaklanılmaması için gerçek Qt tablolarını kullanan seçim testi eklendi.
+
+
 - Dil değiştirildiğinde geçmiş, sürücü ve güncelleme listeleri yeni sistem taraması başlatılmadan önbellekteki verilerle yeniden çiziliyor.
 - Gerçek Qt geçmiş tablosunda Türkçe/İngilizce geçişini doğrulayan test eklendi.
 
