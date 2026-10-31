@@ -11,7 +11,7 @@ def method(name):
 
 def test_home_refresh_no_longer_depends_on_removed_status_cards():
     body=method('refresh_dashboard')
-    assert "if not hasattr(self,'dashboard_recent'):return" in body
+    assert "if not hasattr(self,'dashboard_last_refresh'):return" in body
     assert 'values,events=self.dashboard_snapshot()' in body
     assert 'self.dashboard_metrics' not in body
     assert 'self.dashboard_detail_cards' in body
