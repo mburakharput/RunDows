@@ -20,6 +20,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
+SetupIconFile=..\build\rundows.ico
 UninstallDisplayIcon={app}\RunDows.exe
 [Files]
 Source: "..\dist\RunDows\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
