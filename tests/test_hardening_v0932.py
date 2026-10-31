@@ -1,0 +1,52 @@
+"""RunDows 0.9.32 hardening regressions."""
+import ast
+from pathlib import Path
+from unittest.mock import patch
+
+import device_presentation
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = (ROOT / "main.py").read_text(encoding="utf-8")
+TREE = ast.parse(MAIN)
+
+
+def body(name):
+    method = next(n for n in ast.walk(TREE)
+                  if isinstance(n, ast.FunctionDef) and n.name == name)
+    return ast.unparse(method)
+
+
+def test_generic_worker_cleanup_never_resets_driver_inspection():
+    code = body("start_task")
+    assert "self._active_task is worker" in code
+    assert "self._active_task = None" in code
+    assert "self._task_dialog = None" in code
+    assert "self._backup_inspection_busy" not in code
+    assert "self.backup_inspection_worker" not in code
+
+
+def test_device_detail_translation_and_identity_preservation():
+    device = {"name": "Realtek Audio", "instance_id": "HDAUDIO\\FUNC_01",
+              "manufacturer": "Realtek", "status": "OK"}
+    with patch.object(device_presentation, "device_type_label", return_value="Ses"):
+        text = device_presentation.format_device_details(device, "en")
+        turkish = device_presentation.format_device_details(device, "tr")
+    assert "Device type: " in text
+    assert "Device: Realtek Audio" in text
+    assert "Device instance ID: HDAUDIO\\FUNC_01" in text
+    assert "Manufacturer: Realtek" in text
+    assert "Aygıt türü: Ses" in turkish
+    assert "format_device_details(d, self.language)" in body("show_device_details")
+
+
+def test_failed_update_launch_cleans_verified_downloads():
+    code = body("on_self_update_result")
+    assert "shutil.rmtree(installer.parent, ignore_errors=True)" in code
+    assert "verify_installer(" in code
+    assert code.index("verify_installer(") < code.index("os.startfile(")
+    assert "QApplication.instance().quit()" in code
+
+
+def test_qt_widget_structure_and_package_integrity():
+    assert "self.device_details.setPlainText(format_device_details" in MAIN
+    assert "self._active_task = TaskWorker(operation, *args)" in MAIN
