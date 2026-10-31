@@ -2489,7 +2489,8 @@ class Main(QMainWindow):
 
     def apply_language(self):
         # Keep the original Turkish text so switching languages is reversible.
-        for widget in self.findChildren((QLabel,QPushButton,QCheckBox)):
+        widgets=self.findChildren(QLabel)+self.findChildren(QPushButton)+self.findChildren(QCheckBox)
+        for widget in widgets:
             original=widget.property('rundows_tr_text')
             if original is None:
                 original=widget.text()
