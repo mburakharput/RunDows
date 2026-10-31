@@ -271,6 +271,8 @@ EN.update({
     "Tarih": "Date",
 })
 
+EN.update({"İşlem devam ediyor": "Operation in progress", "Devam eden işlemler bitmeden RunDows kapatılamaz. İşlem tamamlanınca tekrar deneyin.": "RunDows cannot close while an operation is running. Try again when it finishes."})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
