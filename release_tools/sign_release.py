@@ -69,11 +69,16 @@ def main():
     expected = f"RunDows-{version}-Setup-x64.exe"
     if installer.name != expected or not installer.is_file():
         raise ValueError(f"Expected existing installer named {expected}")
-    data = installer.read_bytes()
+    digest = hashlib.sha256()
+    size = 0
+    with installer.open('rb') as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b''):
+            size += len(chunk)
+            digest.update(chunk)
     manifest = {
         "schema": 1, "app": "RunDows", "version": version,
         "tag": "RunDows-v" + version, "name": expected,
-        "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+        "size": size, "sha256": digest.hexdigest(),
     }
     payload = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("ascii")
     target = installer.with_name(f"RunDows-{version}-manifest.json")
