@@ -878,6 +878,10 @@ class Main(QMainWindow):
         self.operation_center.update(operation_id,state=state,stage=operation_result(success,failed,cancelled,self.language),percent=progress)
         self.refresh_operations()
 
+    def toggle_operation_details(self, checked):
+        self.operation_expanded_area.setVisible(checked)
+        self.operation_expand_toggle.setText('Ayrıntıları gizle  ▴' if checked else 'Ayrıntıları aç  ▾')
+
     def remember_operation_selection(self):
         row=self.operation_table.currentRow()
         cell=self.operation_table.item(row,0) if row>=0 else None
@@ -912,6 +916,9 @@ class Main(QMainWindow):
         }
         if filter_index in groups:
             ordered=[item for item in ordered if item.state in groups[filter_index]]
+        if hasattr(self,'operation_empty_label'):
+            self.operation_empty_label.setVisible(not ordered)
+            table.setVisible(bool(ordered))
         prior_signals=table.blockSignals(True)
         table.setRowCount(len(ordered))
         for row,item in enumerate(ordered):
@@ -1092,17 +1099,22 @@ class Main(QMainWindow):
     def build_page(self,i,l):
         if i==0:
             self.title(l,'Ana Sayfa',"Windows'un hazır, sen de hazırsın.")
-            hero=vbox();hero.addWidget(label('RunDows Kontrol Merkezi',21,True))
-            hero.addWidget(label('Kur. Güncelle. Hazırla.  •  Tüm Windows araçların tek ekranda.',12))
+            hero=vbox(4)
+            tools=hbox()
+            tools.addWidget(label('RunDows Kontrol Merkezi',13,True))
+            tools.addStretch()
+            tools.addWidget(button('↻  Yenile',self.refresh_dashboard))
+            hero.addLayout(tools)
             self.dashboard_last_refresh=label('Sistem özeti henüz yenilenmedi.',10,muted=True)
             hero.addWidget(self.dashboard_last_refresh)
-            tools=hbox();tools.addWidget(button('↻  Sistem özetini yenile',self.refresh_dashboard));tools.addWidget(button('İşlem geçmişi  →',lambda:self.switch(8)));tools.addWidget(button('Sistem araçları  →',lambda:self.switch(6)));tools.addStretch();hero.addLayout(tools)
-            l.addWidget(panel(hero,True))
+            l.addWidget(panel(hero))
             opbox=vbox(6)
             opbox.addWidget(label('İşlem Merkezi · Son işlemler',13,True))
             self.operation_summary=label('',10,muted=True)
             opbox.addWidget(self.operation_summary)
-            self.operation_expand_toggle=QCheckBox('İşlem ayrıntılarını göster')
+            self.operation_expand_toggle=QPushButton('Ayrıntıları aç  ▾')
+            self.operation_expand_toggle.setCheckable(True)
+            self.operation_expand_toggle.setChecked(False)
             opbox.addWidget(self.operation_expand_toggle)
             self.operation_expanded_area=QWidget()
             expanded_layout=vbox(6)
@@ -1112,14 +1124,16 @@ class Main(QMainWindow):
             self.operation_status_filter.currentIndexChanged.connect(self.refresh_operations)
             expanded_layout.addWidget(self.operation_status_filter)
             self.operation_table=self.placeholder_table(['İşlem','Aşama','İlerleme','Sonuç'])
-            self.operation_table.setMinimumHeight(120)
-            self.operation_table.setMaximumHeight(220)
+            self.operation_table.setMinimumHeight(90)
+            self.operation_table.setMaximumHeight(150)
+            self.operation_empty_label=label('Henüz işlem kaydı yok.',10,muted=True)
+            expanded_layout.addWidget(self.operation_empty_label)
             expanded_layout.addWidget(self.operation_table)
             self.operation_detail_toggle=QCheckBox('Teknik ayrıntıları göster')
             expanded_layout.addWidget(self.operation_detail_toggle)
             self.operation_detail_text=QTextEdit();self.operation_detail_text.setReadOnly(True)
             self.operation_detail_text.setVisible(False)
-            self.operation_detail_text.setMaximumHeight(160)
+            self.operation_detail_text.setMaximumHeight(130)
             expanded_layout.addWidget(self.operation_detail_text)
             self.operation_detail_toggle.toggled.connect(self.operation_detail_text.setVisible)
             self.operation_table.itemSelectionChanged.connect(self.remember_operation_selection)
@@ -1128,7 +1142,7 @@ class Main(QMainWindow):
             actions.addWidget(button('Kaydı dışa aktar',self.export_operation_details))
             actions.addStretch();expanded_layout.addLayout(actions)
             self.operation_expanded_area.setVisible(False)
-            self.operation_expand_toggle.toggled.connect(self.operation_expanded_area.setVisible)
+            self.operation_expand_toggle.toggled.connect(self.toggle_operation_details)
             opbox.addWidget(self.operation_expanded_area)
             l.addWidget(panel(opbox))
             metrics=QGridLayout();metrics.setSpacing(12)
