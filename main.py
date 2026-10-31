@@ -2594,7 +2594,15 @@ class Main(QMainWindow):
                         self.show_device_details()
                         break
         if hasattr(self,'upgrades_table') and hasattr(self,'available_upgrades'):
+            previous_row=self.upgrades_table.currentRow()
+            previous_items=self.visible_upgrades()
+            selected_id=previous_items[previous_row]['id'] if 0<=previous_row<len(previous_items) else None
             self.render_upgrades()
+            if selected_id:
+                for row,item in enumerate(self.visible_upgrades()):
+                    if item['id']==selected_id:
+                        self.upgrades_table.selectRow(row)
+                        break
 
     def translate_dialog(self,title,message,kind='information'):
         caption=translate(title,self.language)
