@@ -47,12 +47,18 @@ if (-not (Test-Path -LiteralPath $iconFile -PathType Leaf)) { throw 'Windows ICO
 if ($LASTEXITCODE -ne 0) { throw 'Windows surum ve yayinci bilgileri olusturulamadi.' }
 $versionFile = Join-Path $PSScriptRoot 'build\version_info.txt'
 if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) { throw 'Windows surum bilgisi dosyasi eksik.' }
-& $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --icon $iconFile --version-file $versionFile --add-data 'assets;assets' --collect-all nacl main.py
+# PyNaCl relies on cffi's native _cffi_backend extension at runtime.
+& $exe -c 'import _cffi_backend; from nacl.signing import VerifyKey; print("UPDATE_CRYPTO_DEPENDENCIES_OK")'
+if ($LASTEXITCODE -ne 0) { throw 'Guncelleme dogrulamasi icin _cffi_backend eksik.' }
+& $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --icon $iconFile --version-file $versionFile --hidden-import _cffi_backend --collect-all cffi --collect-all nacl --add-data 'assets;assets' main.py
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller derlemesi basarisiz.' }
 $builtExe = Join-Path $PSScriptRoot 'dist\RunDows\RunDows.exe'
 $builtAssets = Join-Path $PSScriptRoot 'dist\RunDows\_internal\assets'
 if (-not (Test-Path -LiteralPath $builtExe -PathType Leaf)) { throw 'PyInstaller cikti EXE dosyasi bulunamadi.' }
 if (-not (Test-Path -LiteralPath $builtAssets -PathType Container)) { throw 'PyInstaller paketinde assets klasoru eksik.' }
+$cffiBackend = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'dist\RunDows\_internal') -Recurse -File -Filter '*_cffi_backend*.pyd' -ErrorAction SilentlyContinue)
+if ($cffiBackend.Count -eq 0) { throw 'Paketlenmis EXE icinde _cffi_backend.pyd eksik; guncelleme dogrulamasi calismayacak.' }
+Write-Host 'Paket icindeki _cffi_backend modulu dogrulandi.' -ForegroundColor Green
 $locations = @(
   (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
   (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
