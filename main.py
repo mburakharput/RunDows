@@ -41,6 +41,12 @@ MENU = [
     ("cpu", "Sürücü Merkezi"), ("wrench", "Sistem Araçları"),
     ("checklist", "Kurulum Asistanı"), ("history", "İşlem Geçmişi"), ("settings", "Ayarlar"),
 ]
+# Curated publisher pages only; these entries are links, never installation commands.
+OFFICIAL_DOWNLOADS = [
+    ('Intel Driver & Support Assistant','Intel','https://www.intel.com/content/www/us/en/support/detect.html','Araçlar'),
+    ('AMD Sürücü Destek','AMD','https://www.amd.com/en/support.html','Araçlar'),
+    ('NVIDIA Yazılımları','NVIDIA','https://www.nvidia.com/en-us/software/','Araçlar'),
+]
 # Catalog entries are exact winget IDs; app installation always requires confirmation.
 CATALOG = [
     ("Google Chrome", "Google", "Google.Chrome", "İnternet"),
@@ -1114,7 +1120,11 @@ class Main(QMainWindow):
         matches = [values for values in comparison_groups(view_items).values() if len({v['source'] for v in values}) > 1]
         if self.source_filter:
             self.compare_note.setText(f'{len(view_items)} sonuç · {len(matches)} aynı adla farklı kaynak eşleşmesi. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez.')
-        self.catalog.setRowCount(len(rows)+len(github_rows)+len(other_rows))
+        official_rows=[entry for entry in OFFICIAL_DOWNLOADS
+                       if self.installer_mode=='Gerekli Programlar'
+                       and (not term or term in (entry[0]+' '+entry[1]).casefold())
+                       and (cat=='Tüm kategoriler' or cat==entry[3])]
+        self.catalog.setRowCount(len(rows)+len(github_rows)+len(other_rows)+len(official_rows))
         for i,(name,publisher,pid,category) in enumerate(rows):
             check=QCheckBox();check.setChecked(pid in self.selected or pid in self.extra_packages);check.setEnabled(pid not in self.installed_catalog_ids);check.setToolTip('Zaten yüklü' if pid in self.installed_catalog_ids else 'Kurulum için seç');check.toggled.connect(lambda state,k=pid:self.select_pid(k,state))
             wrap=QWidget();wlay=QHBoxLayout(wrap);wlay.setContentsMargins(10,0,0,0);wlay.addWidget(check);wlay.addStretch();self.catalog.setCellWidget(i,0,wrap)
@@ -1143,6 +1153,18 @@ class Main(QMainWindow):
             action=button('Kaynakta aç ↗',lambda checked=False,url=entry['url']:QDesktopServices.openUrl(QUrl(url)))
             action.setToolTip(source_classification(entry['source']) + '. Otomatik kurulum yapılmaz.')
             self.catalog.setCellWidget(index,5,action)
+            self.catalog.setRowHeight(index,47)
+        for offset,(name,publisher,url,category) in enumerate(official_rows):
+            index=len(rows)+len(github_rows)+len(other_rows)+offset
+            self.catalog.setItem(index,0,QTableWidgetItem('—'))
+            self.catalog.item(index,0).setToolTip('Resmî geliştirici sayfası; Winget üzerinden kurulmaz.')
+            item=QTableWidgetItem(name);item.setIcon(package_icon(name,name,'official'))
+            self.catalog.setItem(index,2,item)
+            self.catalog.setItem(index,3,QTableWidgetItem(publisher))
+            self.catalog.setItem(index,4,QTableWidgetItem('Resmî indirme sayfası'))
+            link=button('Resmî sayfayı aç ↗',lambda checked=False,link=url:QDesktopServices.openUrl(QUrl(link)))
+            link.setToolTip('Geliştiricinin sayfasını tarayıcıda açar. Dosya otomatik indirilmez veya çalıştırılmaz.')
+            self.catalog.setCellWidget(index,5,link)
             self.catalog.setRowHeight(index,47)
         self.catalog.setColumnWidth(0,42);self.catalog.setColumnWidth(1,53);self.catalog.setColumnWidth(3,145);self.catalog.setColumnWidth(4,205);self.catalog.setColumnWidth(5,158)
         self.update_install_selection_state()
