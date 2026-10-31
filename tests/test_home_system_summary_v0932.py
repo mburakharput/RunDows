@@ -12,7 +12,8 @@ def test_summary_wired_into_existing_home_cards():
     ast.parse(SOURCE)
     assert "home_system_summary()" in SOURCE
     assert "'windows_version':home_summary.get('windows')" in SOURCE
-    assert "'disk_detail':home_summary.get('storage','Bilgi alınamadı')" in SOURCE
+    assert "'disk_detail':home_drive_summary()" in SOURCE
+    assert "'processor':cpu_model_summary(" in SOURCE
     assert "self.dashboard_detail_cards.items()" in SOURCE
 
 def test_summary_is_safe_outside_windows():
@@ -31,3 +32,15 @@ def test_disk_media_and_capacity_are_normalized_without_identifiers():
     assert "SSD · 512 GB" in report["storage"]
     assert "HDD · 1000 GB" in report["storage"]
     assert "PrivateDiskName" not in report["storage"]
+
+def test_cpu_generation_from_model_number():
+    import system_details
+    assert "9. nesil" in system_details.cpu_model_summary("Intel(R) Core(TM) i7-9750H CPU")
+    assert "10. nesil" in system_details.cpu_model_summary("Intel Core i5-10300H")
+    assert "11. nesil" in system_details.cpu_model_summary("Intel Core i7-11800H")
+    assert "Ryzen" in system_details.cpu_model_summary("AMD Ryzen 7 5800H")
+
+def test_home_drive_summary_non_windows():
+    import system_details
+    with patch.object(system_details.sys,"platform","linux"):
+        assert system_details.home_drive_summary()=="Yalnızca Windows"
