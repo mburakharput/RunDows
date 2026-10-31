@@ -182,6 +182,19 @@ def cpu_model_summary(raw):
     return f"Intel Core {match.group(1).lower()} · {generation}. nesil · {name}"
 
 
+def windows_cpu_name(fallback):
+    """Read the processor's marketing name without invoking commands."""
+    if sys.platform != "win32":
+        return fallback
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+            return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip() or fallback
+    except (OSError, ImportError, ValueError):
+        return fallback
+
+
 def home_drive_summary():
     """List local fixed drive letters with used/total and free space, one per line."""
     if sys.platform != "win32":
@@ -197,10 +210,19 @@ def home_drive_summary():
             if ctypes.windll.kernel32.GetDriveTypeW(drive) != 3:
                 continue
             try:
+                volume = ctypes.create_unicode_buffer(256)
+                label = ""
+                try:
+                    if ctypes.windll.kernel32.GetVolumeInformationW(
+                        drive, volume, len(volume), None, None, None, None, 0
+                    ):
+                        label = volume.value.strip()
+                except (OSError, AttributeError, ValueError):
+                    pass
                 usage = shutil.disk_usage(drive)
                 total = usage.total / (1024**3)
                 free = usage.free / (1024**3)
-                lines.append(f"{drive[:2]} · {total:.1f} GB toplam · {free:.1f} GB boş")
+                lines.append(f"{drive[:2]}{(' · '+label) if label else ''} · {total:.1f} GB toplam · {free:.1f} GB boş")
             except OSError:
                 lines.append(f"{drive[:2]} · Bilgi alınamadı")
         return "\n".join(lines) if lines else "Yerel sürücü bulunamadı"
