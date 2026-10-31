@@ -24,6 +24,10 @@ if (-not $SkipTests) {
 }
 & $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --add-data 'assets;assets' --collect-all nacl main.py
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller derlemesi basarisiz.' }
+$builtExe = Join-Path $PSScriptRoot 'dist\RunDows\RunDows.exe'
+$builtAssets = Join-Path $PSScriptRoot 'dist\RunDows\_internal\assets'
+if (-not (Test-Path -LiteralPath $builtExe -PathType Leaf)) { throw 'PyInstaller cikti EXE dosyasi bulunamadi.' }
+if (-not (Test-Path -LiteralPath $builtAssets -PathType Container)) { throw 'PyInstaller paketinde assets klasoru eksik.' }
 $locations = @(
   (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
   (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
@@ -33,4 +37,6 @@ $iscc = $locations | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
 if (-not $iscc) { throw 'Inno Setup 6 bulunamadi. https://jrsoftware.org/isinfo.php adresinden kurun.' }
 & $iscc "/DAppVersion=$version" 'installer\rundows.iss'
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup derlemesi basarisiz.' }
+$setupFile = Join-Path $PSScriptRoot "output\RunDows-$version-Setup-x64.exe"
+if (-not (Test-Path -LiteralPath $setupFile -PathType Leaf)) { throw 'Inno Setup tamamlandi ama kurulum EXE dosyasi bulunamadi.' }
 Write-Host "KURULUM HAZIR: $PSScriptRoot\output\RunDows-$version-Setup-x64.exe" -ForegroundColor Green
