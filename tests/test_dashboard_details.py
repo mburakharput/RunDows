@@ -20,8 +20,9 @@ def test_details_refresh_from_system_report():
     assert 'report=system_report()' in code
     assert 'self.dashboard_detail_cards.items()' in code
     assert 'widget.setText(detail_values.get(' in code
+    layout=body('build_page')
     for title in ('Windows sürümü','İşlemci','Mimari','Bellek','Disk','Winget'):
-        assert title in code
+        assert title in layout
 
 def test_memory_readout_uses_windows_api_without_mutation():
     code=body('dashboard_memory_text')
