@@ -1500,7 +1500,7 @@ class Main(QMainWindow):
 
     def cancel_install(self):
         if getattr(self,'_install_busy',False) and self.installer_worker:
-            self.installer_worker.cancel();self.install_label.setText('Durdurma isteği gönderildi…')
+            self.installer_worker.cancel();self.install_label.setText(translate('Durdurma isteği gönderildi…',self.language))
             self.install_cancel_btn.setEnabled(False)
 
     def show_install_package_result(self,number,pid,succeeded):
@@ -1753,14 +1753,14 @@ class Main(QMainWindow):
         self._upgrade_current=index
         self._upgrade_stage_percent=0
         self.upgrade_label.setText(f'{index}/{total}: {pid}')
-        self.upgrade_stage_label.setText('Aranıyor · aşama tahmini')
+        self.upgrade_stage_label.setText(translate('Aranıyor · aşama tahmini',self.language))
         self.upgrade_progress.setValue(round(100*(index-1)/total))
 
     def on_upgrade_output(self, line):
         stage=upgrade_stage(line)
         if not stage:return
         name,percentage=stage
-        self.upgrade_stage_label.setText(name+' · aşama tahmini' if percentage is not None and percentage<100 else name)
+        self.upgrade_stage_label.setText(translate(name,self.language)+ (translate(' · aşama tahmini',self.language) if percentage is not None and percentage<100 else ''))
         if percentage is not None:
             self._upgrade_stage_percent=max(self._upgrade_stage_percent,percentage)
             total=max(1,getattr(self,'_upgrade_total',1))
@@ -1768,7 +1768,7 @@ class Main(QMainWindow):
             self.upgrade_progress.setValue(round(100*((current-1)+self._upgrade_stage_percent/100)/total))
 
     def cancel_upgrade(self):
-        if self.upgrade_worker and self.upgrade_worker.isRunning():self.upgrade_worker.cancel();self.upgrade_label.setText('Durdurma isteği gönderildi…')
+        if self.upgrade_worker and self.upgrade_worker.isRunning():self.upgrade_worker.cancel();self.upgrade_label.setText(translate('Durdurma isteği gönderildi…',self.language))
 
     def upgrade_finished(self,ok,failed,aborted):
         clear_owned_downloads(USER_DIR / 'temp-downloads')
@@ -2133,10 +2133,10 @@ class Main(QMainWindow):
     def scan_devices(self):
         self.show_driver_section(0)
         if getattr(self,'_devices_scan_busy',False):
-            self.device_summary.setText('Donanım taraması devam ediyor…');return
+            self.device_summary.setText(translate('Donanım taraması devam ediyor…',self.language));return
         self._devices_scan_busy=True
         self.devices_scan_btn.setEnabled(False)
-        self.device_summary.setText('Windows aygıtları arka planda yeniden taranıyor…')
+        self.device_summary.setText(translate('Windows aygıtları arka planda yeniden taranıyor…',self.language))
         worker=TaskWorker(device_inventory)
         self.devices_worker=self.retain_worker(worker)
         def completed(items):
@@ -2173,7 +2173,7 @@ class Main(QMainWindow):
             for j,value in enumerate(values):
                 cell=QTableWidgetItem(str(value))
                 if problematic and j==3:
-                    cell.setToolTip('Windows bu aygıt için bir sorun bildirdi. Ayrıntıları görmek için satırı seçin.')
+                    cell.setToolTip(translate('Windows bu aygıt için bir sorun bildirdi. Ayrıntıları görmek için satırı seçin.',self.language))
                 table.setItem(i,j,cell)
         errors=sum(bool(d.get('problem')) for d in self.device_records)
         self.device_summary.setText(translate(
