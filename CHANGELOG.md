@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Güncelleme dosyalarının indirme başlangıcında HTTPS, GitHub alan adı, beklenen yayın yolu ve dosya adları yeniden doğrulanıyor. Geçersiz URL'ler indirme ve geçici klasör oluşturma öncesinde engelleniyor.
+- Sahte/yönlendirilmiş adresleri reddetme ve geçerli dosya adreslerini kabul etme regresyon testleri eklendi.
+
+
 - Uygulama içi güncellemede indirilecek dosyaların isimleri ve sürüm etiketi geçici dizin oluşturulmadan doğrulanıyor; beklenmeyen veya dizin dışına çıkabilecek adlar reddediliyor.
 - Geçersiz dosya adı, sürüm ve etiket için indirme başlamadığını kontrol eden regresyon testleri eklendi.
 
