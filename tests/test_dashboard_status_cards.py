@@ -18,6 +18,6 @@ def test_home_shows_essential_sections_without_repeat_metrics():
 def test_dashboard_refresh_keeps_snapshot_and_scan_information():
     refresh=method('refresh_dashboard')
     assert "values,events=self.dashboard_snapshot()" in refresh
-    assert "if not hasattr(self,'dashboard_recent'):return" in refresh
+    assert "if not hasattr(self,'dashboard_last_refresh'):return" in refresh
     assert "self.dashboard_last_refresh.setText(" in refresh
-    assert "for event in events:" in refresh
+    assert "self.dashboard_recent" not in refresh
