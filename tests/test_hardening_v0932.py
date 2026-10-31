@@ -85,3 +85,20 @@ def test_safe_shutdown_message_is_localized():
     assert translate("İşlem devam ediyor", "en") == "Operation in progress"
     assert "cannot close" in translate(
         "Devam eden işlemler bitmeden RunDows kapatılamaz. İşlem tamamlanınca tekrar deneyin.", "en")
+
+
+def test_result_signal_does_not_release_running_qthread():
+    """Strong references survive result callbacks until QThread.finished."""
+    code=body("retain_worker")
+    assert "self._retained_workers.add(worker)" in code
+    assert "worker.finished.connect(" in code
+    assert "self._retained_workers.discard(w)" in code
+    assert "worker.setParent(self)" in code
+    for worker in ("self_update_worker", "icon_worker", "dynamic_logo_worker",
+                   "remote_search_worker", "inventory_worker", "devices_worker"):
+        assert f"self.{worker}=self.retain_worker(" in MAIN or f"self.{worker} = self.retain_worker(" in MAIN
+
+
+def test_update_successor_is_retained_during_modal_confirmation():
+    code=body("on_self_update_found")
+    assert "self.self_update_worker = self.retain_worker(" in code or "self.self_update_worker=self.retain_worker(" in code
