@@ -31,7 +31,10 @@ def test_real_qt_tables_restore_selected_entities():
             self.upgrades_table=QTableWidget(2,1)
             self.visible_device_records=[
                 {"instance_id":"PCI\\VEN_AAAA"},{"instance_id":"PCI\\VEN_BBBB"}]
+            self.device_records=self.visible_device_records
             self.available_upgrades=[{"id":"Foo.First"},{"id":"Bar.Second"}]
+            self.device_table.setCurrentCell(1,0)
+            self.upgrades_table.setCurrentCell(1,0)
             self.device_table.selectRow(1)
             self.upgrades_table.selectRow(1)
             self.detail_calls=0
