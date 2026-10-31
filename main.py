@@ -2162,17 +2162,17 @@ class Main(QMainWindow):
         for i,d in enumerate(self.visible_device_records):
             problematic=bool(d.get('problem'))
             status='Sorunlu' if problematic else d.get('status','Bilinmiyor')
-            values=(display_device_name(d),device_type_label(d),d.get('manufacturer','—'),status,d.get('class_name','—'))
+            values=(display_device_name(d),translate(device_type_label(d),self.language),d.get('manufacturer','—'),translate(status,self.language),d.get('class_name','—'))
             for j,value in enumerate(values):
                 cell=QTableWidgetItem(str(value))
                 if problematic and j==3:
                     cell.setToolTip('Windows bu aygıt için bir sorun bildirdi. Ayrıntıları görmek için satırı seçin.')
                 table.setItem(i,j,cell)
         errors=sum(bool(d.get('problem')) for d in self.device_records)
-        self.device_summary.setText(
+        self.device_summary.setText(translate(
             f'{len(self.visible_device_records)} aygıt gösteriliyor · '
             f'{errors} sorunlu · Toplam {len(self.device_records)}'
-            + (' · Sorunlu aygıtlar listenin başında' if errors else ''))
+            + (' · Sorunlu aygıtlar listenin başında' if errors else ''),self.language))
         self.device_details.clear()
 
     def selected_device(self):
@@ -2500,7 +2500,6 @@ class Main(QMainWindow):
         lang_row.addWidget(self.language_combo)
         lang_row.addStretch();l.addLayout(lang_row)
         self.grid(l,[
-            self.tile('Dil','Türkçe',action=self.show_language_info),
             self.tile('Güvenlik','Riskli işlemlerde kullanıcı onayı',action=self.show_security_info),
             self.tile('Kayıt dizini',str(USER_DIR),action=self.open_data_dir),
             self.tile('Program güncellemeleri','Kullanıcı tarafından başlatılır',action=lambda:self.switch(2))
