@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- İşlem Geçmişi filtrelemesinde `Başarısız` kaydının başarı kategorisine yanlışlıkla girmesine neden olan alt dize eşleşmesi düzeltildi.
+- İngilizce işlem türü etiketleri ve kurulum/güncelleme sonuç günlükleri seçili dilde gösteriliyor; ham geçmiş ve CSV verisi değiştirilmiyor.
+- Başarılı, başarısız ve bilinmeyen işlem durumları için yeni testler eklendi.
+
 - Kurulum ve program güncelleme sonuçları ortak, Türkçe/İngilizce durum gösterimine taşındı; kısmi başarısızlık artık başarıyla aynı başlık altında sunulmuyor.
 - RunDows uygulama içi güncelleme hata mesajları seçili dile göre gösteriliyor, uzun/çok satırlı teknik ayrıntılar görünümde sınırlandırılıyor.
 - `operation_feedback.py` adlı Qt bağımsız sunum modülü ve testleri eklendi.
