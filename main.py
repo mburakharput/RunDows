@@ -1181,11 +1181,6 @@ class Main(QMainWindow):
                 detail_grid.addWidget(panel(content),j//3,j%3)
             l.addLayout(detail_grid)
             l.addWidget(label('Bilgiler yalnızca görüntülenir; donanım ayarları değiştirilmez.',10,muted=True))
-            l.addWidget(label('Son İşlemler',17,True))
-            self.dashboard_recent=self.placeholder_table(['Tarih','İşlem','Durum'])
-            self.dashboard_recent.setMinimumHeight(170);self.dashboard_recent.setMaximumHeight(250)
-            l.addWidget(self.dashboard_recent)
-            l.addWidget(button('Tüm işlem geçmişini aç  →',lambda:self.switch(8)))
         elif i==1:self.installer(l)
         elif i==2:self.updates(l)
         elif i==3:self.profiles(l)
@@ -1225,7 +1220,7 @@ class Main(QMainWindow):
         except (OSError,AttributeError,ValueError):return 'Bilgi alınamadı'
 
     def refresh_dashboard(self):
-        if not hasattr(self,'dashboard_recent'):return
+        if not hasattr(self,'dashboard_last_refresh'):return
         try:
             values,events=self.dashboard_snapshot()
             report=system_report()
@@ -1241,17 +1236,6 @@ class Main(QMainWindow):
                 for key,widget in self.dashboard_detail_cards.items():
                     widget.setText(detail_values.get(key,'—'))
                     widget.setToolTip(detail_values.get(key,'—'))
-            installed=getattr(self,'installed_inventory',[])
-            upgrades=getattr(self,'available_upgrades',[])
-            devices=getattr(self,'device_records',[])
-            table=self.dashboard_recent;table.setRowCount(0)
-            for event in events:
-                row=table.rowCount();table.insertRow(row)
-                for col,item in enumerate((event.get('date','')[:19].replace('T',' '),event.get('type',''),event.get('status',''))):
-                    table.setItem(row,col,QTableWidgetItem(translate(str(item),self.language) if col==2 else str(item)))
-            if not events:
-                table.setRowCount(1)
-                table.setItem(0,1,QTableWidgetItem('Henüz işlem kaydı yok'))
             if hasattr(self,'dashboard_last_refresh'):
                 self.dashboard_last_refresh.setText(translate('Son kontrol: ',self.language)+datetime.now().strftime('%d.%m.%Y %H:%M')+translate(' · Sistem, disk, Winget ve işlem geçmişi yenilendi.',self.language))
         except (OSError,ValueError,TypeError) as exc:
