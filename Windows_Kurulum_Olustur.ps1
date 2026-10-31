@@ -64,4 +64,14 @@ if (-not $iscc) { throw 'Inno Setup 6 bulunamadi. https://jrsoftware.org/isinfo.
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup derlemesi basarisiz.' }
 $setupFile = Join-Path $PSScriptRoot "output\RunDows-$version-Setup-x64.exe"
 if (-not (Test-Path -LiteralPath $setupFile -PathType Leaf)) { throw 'Inno Setup tamamlandi ama kurulum EXE dosyasi bulunamadi.' }
+foreach ($path in @($builtExe, $setupFile)) {
+  $info = (Get-Item -LiteralPath $path).VersionInfo
+  if ($info.CompanyName -ne 'mburakharput') {
+    throw "Yayinci bilgisi eksik veya yanlis: $path (CompanyName=$($info.CompanyName))"
+  }
+  if ($info.ProductName -ne 'RunDows') {
+    throw "Urun bilgisi yanlis: $path (ProductName=$($info.ProductName))"
+  }
+}
+Write-Host 'EXE ve Setup yayinci bilgileri dogrulandi: mburakharput' -ForegroundColor Green
 Write-Host "KURULUM HAZIR: $PSScriptRoot\output\RunDows-$version-Setup-x64.exe" -ForegroundColor Green
