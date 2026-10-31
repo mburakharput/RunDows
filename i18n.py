@@ -233,12 +233,12 @@ def translate(text, language="tr"):
     stripped=text.strip()
     if len(stripped)>3 and stripped[:2].isdigit() and stripped[2]==' ':
         return text.replace(stripped, stripped[:3]+EN.get(stripped[3:],stripped[3:]),1)
-    if stripped.endswith(' aygıt gösteriliyor · 0 sorunlu · Toplam 152'):
-        return '152 devices shown · 0 with issues · Total 152'
     if stripped in EN:
         return text[:len(text)-len(text.lstrip())]+EN[stripped]+text[len(text.rstrip()):]
     if stripped.endswith(" kayıt gösteriliyor") and stripped.split(" ",1)[0].isdigit():
         return stripped.replace(" kayıt gösteriliyor"," records shown")
+    if " aygıt gösteriliyor · " in stripped and " sorunlu · Toplam " in stripped:
+        return stripped.replace(" aygıt gösteriliyor · "," devices shown · ").replace(" sorunlu · Toplam "," with issues · Total ")
     if stripped.endswith(" aygıt incelendi.") and stripped.split(" ",1)[0].isdigit():
         return stripped.replace(" aygıt incelendi."," devices inspected.")
     if stripped.endswith(" güncellenebilir paket bulundu.") and stripped.split(" ",1)[0].isdigit():
