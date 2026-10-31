@@ -2697,8 +2697,13 @@ class Main(QMainWindow):
             shutil.rmtree(installer.parent,ignore_errors=True)
             QMessageBox.warning(self,translate('Güncelleme engellendi',self.language),translate('Kurulum başlatılamadı: ',self.language)+safe_failure_detail(exc))
             return
-        # Exit only after Windows accepts the installer launch; otherwise keep the app usable.
-        QApplication.instance().quit()
+        # Exit only after installer launch and updater QThread have both finished.
+        # Quitting in the result signal can destroy a still-running QThread.
+        worker=getattr(self,'self_update_worker',None)
+        if worker is not None and worker.isRunning():
+            worker.finished.connect(lambda: QApplication.instance().quit())
+        else:
+            QApplication.instance().quit()
     def retain_worker(self,worker):
         """Keep QThread alive until finished, even if a result handler starts its successor."""
         if not hasattr(self,'_retained_workers'):
