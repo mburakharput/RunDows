@@ -30,7 +30,9 @@ def test_install_cancel_uses_safe_flag():
 def test_cancelled_install_reported_and_logged():
     code=method('install_finished')
     assert 'self.installer_worker.abort' in code
-    assert 'Durduruldu' in code
+    assert 'operation_result(success,failure,aborted,self.language)' in code
+    from operation_feedback import operation_result
+    assert operation_result(0,0,True,'tr').startswith('Durduruldu')
     assert "'cancelled':aborted" in code
 
 def test_cancel_button_disables_after_request_and_completion():
