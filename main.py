@@ -1,6 +1,7 @@
 """RunDows 0.9.31 — Windows installation and management center."""
 import json
 from i18n import translate
+from device_presentation import format_device_details
 import csv
 import zipfile
 import re
@@ -2014,8 +2015,9 @@ class Main(QMainWindow):
         worker.succeeded.connect(completed)
         worker.failed.connect(failed)
         def finished():
-            self._backup_inspection_busy=False
-            self.backup_inspection_worker=None
+            if self._active_task is worker:
+                self._active_task=None
+                self._task_dialog=None
             worker.deleteLater()
         worker.finished.connect(finished)
         worker.start()
@@ -2184,8 +2186,7 @@ class Main(QMainWindow):
         row=self.device_table.currentRow()
         if not 0<=row<len(self.visible_device_records):return
         d=self.visible_device_records[row]
-        labels={'name':'Aygıt','instance_id':'Aygıt örnek kimliği','hardware_ids':'Donanım kimlikleri','manufacturer':'Üretici','class_name':'Sınıf','status':'Durum','problem':'Sorun','driver':'Sürücü','driver_version':'Sürüm','driver_date':'Tarih'}
-        self.device_details.setPlainText('Aygıt türü: '+device_type_label(d)+'\n'+'\n'.join(f'{title}: {d[key]}' for key,title in labels.items() if d.get(key)))
+        self.device_details.setPlainText(format_device_details(d,self.language))
 
     def open_selected_device_catalog(self):
         device=self.selected_device()
@@ -2648,6 +2649,7 @@ class Main(QMainWindow):
                 raise RuntimeError('Kurulum yalnızca Windows üzerinde açılabilir.')
             os.startfile(str(installer))
         except Exception as exc:
+            shutil.rmtree(installer.parent,ignore_errors=True)
             QMessageBox.warning(self,'Güncelleme engellendi','Kurulum başlatılamadı: '+str(exc))
             return
         # Exit only after Windows accepts the installer launch; otherwise keep the app usable.
