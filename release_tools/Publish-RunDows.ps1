@@ -76,7 +76,11 @@ try {
     $sums = $providedSums[0].FullName
   } else {
     $sums = Join-Path $dir 'SHA256SUMS.txt'
-    if ((Test-Path -LiteralPath $sums) -and ((Get-Content -LiteralPath $sums -Raw).Trim() -cne $expectedSum)) { throw 'Existing local checksum file differs.' }
+    # Only local builds regenerate checksum metadata; Actions artifacts remain immutable.
+    # The installer SHA-256 and Ed25519 signature were checked above.
+    if ((Test-Path -LiteralPath $sums) -and ((Get-Content -LiteralPath $sums -Raw).Trim() -cne $expectedSum)) {
+      Write-Host 'Refreshing previous local checksum for the verified installer.' -ForegroundColor Yellow
+    }
     [IO.File]::WriteAllText($sums, $expectedSum + "`n", [Text.Encoding]::ASCII)
   }
   # Listing releases avoids interpreting a normal 404 as a PowerShell native-command error.
