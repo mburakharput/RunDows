@@ -1,5 +1,10 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Program Kurucu, başarısız winget paketlerinin kimliklerini işlem ekranında gösteriyor ve kurulum geçmişine `failed_packages` alanıyla kaydediyor.
+- Resmî alternatif bağlantısı bulunmayan başarısız paketler de raporda korunuyor; hiçbir alternatif indirme veya kurulum otomatik başlatılmıyor.
+- Başarı/başarısızlık satırları ve başarısız paket açıklamaları dil seçimine uyarlanıyor. Regresyon testleri eklendi.
+
+
 - İşlem Geçmişi filtrelemesinde `Başarısız` kaydının başarı kategorisine yanlışlıkla girmesine neden olan alt dize eşleşmesi düzeltildi.
 - İngilizce işlem türü etiketleri ve kurulum/güncelleme sonuç günlükleri seçili dilde gösteriliyor; ham geçmiş ve CSV verisi değiştirilmiyor.
 - Başarılı, başarısız ve bilinmeyen işlem durumları için yeni testler eklendi.
