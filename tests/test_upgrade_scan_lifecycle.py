@@ -25,7 +25,8 @@ def test_search_and_selection_use_scan_busy_flag():
 
 def test_failed_retry_only_enabled_after_completion():
     assert 'self.retry_failed_btn.setEnabled(False)' in method('record_upgrade_failures')
-    assert "self.retry_failed_btn.setEnabled(bool(getattr(self,'last_failed_upgrades',[])))" in method('upgrade_finished')
+    assert 'self.retry_failed_btn.setEnabled(False)' in method('upgrade_finished')
+    assert "self.retry_failed_btn.setEnabled(bool(failed & available))" in method('scan_updates')
 
 def test_fresh_run_clears_old_failed_package_ids():
     code=method('preview_upgrade')
