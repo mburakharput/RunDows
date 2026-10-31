@@ -1435,7 +1435,7 @@ class Main(QMainWindow):
         self.upgrade_all_btn.setText('Seçimi kaldır' if all_visible_selected else 'Tümünü seç')
         self.upgrade_all_btn.setEnabled(bool(visible_ids) and
                                         not getattr(self,'_upgrade_scan_busy',False) and
-                                        not (self.upgrade_worker and self.upgrade_worker.isRunning()))
+                                        not getattr(self,'_upgrade_busy',False))
         self.upgrade_start_btn.setText(f'Seçilenleri güncelle ({len(self.selected_upgrades)})')
 
     def render_upgrades(self):
@@ -1488,8 +1488,8 @@ class Main(QMainWindow):
         ids=sorted(self.selected_upgrades)
         if not ids:QMessageBox.information(self,'RunDows','Önce güncellenecek programları seç veya tarama yap.');return
         if sys.platform!='win32':return
-        if self.upgrade_worker and self.upgrade_worker.isRunning():return
-        desc='\n'.join('• '+next((i['name']+' ('+i['current']+' → '+i['available']+')' for i in self.available_upgrades if i['id']==pid),pid) for pid in ids)
+        if getattr(self,'_upgrade_busy',False):return
+        desc='\n'.join'• '+next((i['name']+' ('+i['current']+' → '+i['available']+')' for i in self.available_upgrades if i['id']==pid),pid) for pid in ids)
         response=QMessageBox.question(self,'Güncellemeleri onayla',f'{len(ids)} paket güncellenecek:\n\n{desc}\n\nBazı paketler yönetici izni isteyebilir. Devam edilsin mi?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
         if response!=QMessageBox.StandardButton.Yes:return
         self.upgrade_panel.show()
@@ -1522,7 +1522,7 @@ class Main(QMainWindow):
         self.retry_failed_btn.setEnabled(False)
 
     def retry_failed_upgrades(self):
-        if self.upgrade_worker and self.upgrade_worker.isRunning():
+        if getattr(self,'_upgrade_busy',False):
             return
         previous=getattr(self,'last_failed_upgrades',[])
         available={item['id'] for item in getattr(self,'available_upgrades',[])}
