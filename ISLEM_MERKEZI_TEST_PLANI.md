@@ -39,3 +39,40 @@
 - [ ] Kuyruğun üç işlemle FIFO sırayı koruduğunu ve ana pencerenin duyarlı kaldığını doğrula.
 - [ ] Harici kaldırıcıların çalışma süresi kontrolümüzde değildir; bunlar şimdilik yalnızca başlatıldı olarak görünür ve otomatik seri kuyruk içine alınmaz.
 - [ ] Salt-okunur cihaz taraması gibi diğer arka plan görevleri henüz bu yürütme kuyruğuna bağlı değildir; genişletme öncesi ayrı güvenlik incelemesi gerekir.
+
+## Windows 0.9.32 güvenli kabul testi — işlem merkezi
+
+Bu bölüm gerçek bilgisayarda uygulanacak manuel kabul kontrolleridir. Otomatik pytest başarısı, gerçek Winget işleminin doğrulandığı anlamına gelmez. Herhangi bir kaldırma, sürücü değiştirme veya yeniden başlatma otomatik denenmez.
+
+### 1. Ön koşullar (salt okunur)
+- [ ] Yedekleme veya geri yükleme noktası ihtiyacını değerlendir; açık belgeler üzerinde çalışırken program kapatmayı gerektiren testleri ertele.
+- [ ] Uygulamanın **geliştirme kopyasını** aç; yayımlanmış kurulumun üzerine yazma.
+- [ ] PowerShell içinde salt-okunur `winget --version` ve `winget list` komutlarıyla Winget'in kullanılabilirliğini kontrol et.
+- [ ] Gerekirse bir test paketi seçerken sistem bileşenleri ve sürücüler yerine önemsiz/kullanılmayan bir kullanıcı uygulamasını tercih et; herhangi bir kurulumu yalnızca açık kullanıcı onayıyla başlat.
+
+### 2. İşlem Merkezi görünümü (sistem değiştirmez)
+- [ ] İşlem sayıları ve durum filtresinin boş listede ve yeni işlem kaydında doğru güncellendiğini kontrol et.
+- [ ] Devam eden, sıradaki, başarılı, başarısız, iptal ve harici başlatıldı sayılarının **birbirinden ayrı** tutulduğunu doğrula.
+- [ ] Filtreyle gizlenen seçili işlem, yeniden Tümü seçildiğinde korunmalı; olmayan kayıt yanlışlıkla seçilmemeli.
+- [ ] Bekleyen işlemin ilerlemesi yüzde tahmini yerine `—` olarak gösterilmeli.
+- [ ] Uzun adlar üzerine gelindiğinde tam metin, teknik kayıtlarda iki dilde başlıklar ve çıkış kodu görünmeli.
+- [ ] Teknik kayıt çıktısında yalnızca sahte örnek `token=DEMO_SECRET` kullan; kopyalama ve TXT dışa aktarmada ham sır görünmemeli.
+
+### 3. Gerçek program işlemleri (kullanıcı onayı gerekir)
+- [ ] Seçilen düşük riskli test uygulamasının varlığını Winget listesiyle doğrula; yalnızca **uygun güncelleme/kurulum varsa** uygulama üzerinden bir işlem başlat.
+- [ ] Başlamadan önce RunDows'un mevcut onay penceresini gösterdiğini doğrula. Vazgeçmek mümkün olmalı.
+- [ ] İşlem sırasında tablo, aşama, yaklaşık yüzde, iptal ve teknik kayıt görünümünü izle; sistemin gerçek kurulum yüzdesiyle yaklaşık değerleri karıştırma.
+- [ ] İşlem sonrasında Winget ile sonucu ayrı olarak doğrula; yalnızca İşlem Merkezi'nde başarı yazması yeterli değildir.
+- [ ] Başarısız işlem için yeniden deneme gerekiyorsa önce güncelleme listesini tekrar tara; aynı paket ikinci kez kuyruğa girmemeli.
+- [ ] İşlemler sırasında Windows'un genel İndirilenler klasörü, Winget önbelleği ve sürücüler temizlenmemeli/değiştirilmemeli.
+
+### 4. Ertelenen riskli senaryolar
+- [ ] Sürücü yükleme/kaldırma, sistem bileşeni kaldırma, zorla işlem sonlandırma veya gerçek indirme iptali gibi riskli testler uygun test bilgisayarı/sanal makine sağlanana kadar ertelensin.
+- [ ] Harici kaldırıcı açıldığı bilgisi, kaldırmanın tamamlandığı şeklinde yorumlanmasın.
+- [ ] Her gerçek işlem sonucu tarih, uygulama/sürüm, beklenen/gerçek sonuç ve maskelenmiş teknik kayıtla kaydedilsin.
+
+### 5. Yayın eşiği
+- [ ] Tam regresyon paketi Windows'ta hata ve QThread yaşam döngüsü uyarısı olmadan tekrarlandı.
+- [ ] Temel görsel testler koyu/açık tema ve Türkçe/İngilizce için tamamlandı.
+- [ ] En az bir **onaylı gerçek Winget işlem akışı** ayrıca doğrulandı; sürücü işlemleri çalıştırılmadıysa bu açıkça belirtildi.
+- [ ] Paketleme, imza, güncelleme ve yeni sürüm yayımlama ayrı kullanıcı isteğine kadar başlatılmadı.
