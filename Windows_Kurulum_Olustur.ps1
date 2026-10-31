@@ -13,7 +13,7 @@ if (-not (Get-Command py -ErrorAction SilentlyContinue)) { throw 'Python launche
 # Probing absent -3.12/-3.13 runtimes can trigger terminating PowerShell errors.
 $python = '-3'
 try {
-  $detected = & py $python -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>&1
+  $detected = & py $python -c 'import sys; print(str(sys.version_info.major)+chr(46)+str(sys.version_info.minor))' 2>&1
   if ($LASTEXITCODE -ne 0) { throw 'Python 3 baslatilamadi.' }
   $detectedVersion = [version]([string]$detected).Trim()
 } catch {
@@ -21,7 +21,7 @@ try {
 }
 $venvPython = Join-Path $PSScriptRoot '.venv-build\Scripts\python.exe'
 if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
-  $venvVersion = & $venvPython -c 'import sys; print("%d.%d" % sys.version_info[:2])'
+  $venvVersion = & $venvPython -c 'import sys; print(str(sys.version_info.major)+chr(46)+str(sys.version_info.minor))'
   if ($LASTEXITCODE -ne 0 -or ([string]$venvVersion).Trim() -ne $detectedVersion.ToString(2)) {
     throw 'Mevcut .venv-build farkli bir Python surumu kullaniyor. Bu klasoru yeniden olusturun.'
   }
