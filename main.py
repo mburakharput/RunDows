@@ -1013,7 +1013,7 @@ class Main(QMainWindow):
         l.addWidget(self.compare_note)
         self.catalog=QTableWidget();self.catalog.setColumnCount(6);self.catalog.setHorizontalHeaderLabels(['Seç','Logo','Program','Yayıncı','Paket kimliği / Sürüm','Kaynak / Bağlantı']);self.catalog.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch)
         self.catalog.setColumnHidden(1,True);self.catalog.setIconSize(QSize(36,36));self.catalog.setAlternatingRowColors(True);self.catalog.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers);self.catalog.verticalHeader().hide();self.catalog.setMinimumHeight(420);l.addWidget(self.catalog)
-        row=hbox();self.count=label('0 program seçildi',11,True);row.addWidget(self.count);row.addStretch();row.addWidget(button('Seçimleri temizle',self.clear_selected));self.remove_installed_button=button('Seçili programı kaldır',self.uninstall_selected_installed);row.addWidget(self.remove_installed_button);self.remove_installed_button.setVisible(False);self.catalog_install_button=button('Seçilen Winget paketlerini kur  →',self.preview_install,True);row.addWidget(self.catalog_install_button);l.addLayout(row);self.refresh_catalog()
+        row=hbox();self.count=label('0 program seçildi',11,True);row.addWidget(self.count);row.addStretch();row.addWidget(button('Seçimleri temizle',self.clear_selected));self.refresh_installed_button=button('Listeyi yenile',self.scan_catalog_installed);row.addWidget(self.refresh_installed_button);self.refresh_installed_button.setVisible(False);self.remove_installed_button=button('Seçili programı kaldır',self.uninstall_selected_installed);row.addWidget(self.remove_installed_button);self.remove_installed_button.setVisible(False);self.catalog_install_button=button('Seçilen Winget paketlerini kur  →',self.preview_install,True);row.addWidget(self.catalog_install_button);l.addLayout(row);self.refresh_catalog()
         l.addWidget(label('İçe aktarılan profilde katalog dışı paketler varsa seçili sayısına dâhildir; kurulumdan önce tüm kimlikler onay ekranında listelenir.',10,muted=True))
 
     def refresh_catalog(self,*_):
@@ -1136,7 +1136,7 @@ class Main(QMainWindow):
                          [(p['source'],p['id'],p['name']) for p in extra_items])
 
     def scan_catalog_installed(self):
-        if self.catalog_scan_worker and self.catalog_scan_worker.isRunning():return
+        if getattr(self,'catalog_scan_busy',False):return
         if sys.platform!='win32':
             QMessageBox.information(self,'Windows gerekli','Program envanteri yalnızca Windows üzerinde taranabilir.');return
         self.catalog_scan_busy=True
@@ -1155,6 +1155,7 @@ class Main(QMainWindow):
         self.installer_view_description.setText(descriptions.get(mode,''))
         self.inventory_tabs.setVisible(mode=='Bilgisayarımda Yüklü Programlar')
         self.remove_installed_button.setVisible(mode=='Bilgisayarımda Yüklü Programlar')
+        self.refresh_installed_button.setVisible(mode=='Bilgisayarımda Yüklü Programlar')
         self.cat.setEnabled(mode!='Bilgisayarımda Yüklü Programlar')
         self.source_filter.setEnabled(mode=='Arama Sonuçları')
         self.install_actions.setVisible(mode!='Bilgisayarımda Yüklü Programlar')
@@ -1247,12 +1248,14 @@ class Main(QMainWindow):
         try:
             subprocess.Popen(cmd,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             save_event('uninstall','Başlatıldı',item['name'])
-            self.installed_note.setText('Kaldırıcı başlatıldı. Tamamlandıktan sonra programları yeniden tarayın.')
+            self.installed_note.setText('Kaldırıcı başlatıldı. İşlem bittikten sonra Listeyi yenile düğmesine basın.')
+            self.statusBar().showMessage('Kaldırma bitince Yüklü Programlar > Listeyi yenile ile envanteri güncelleyin.',10000)
         except OSError as exc:
             QMessageBox.warning(self,'Kaldırıcı başlatılamadı',str(exc))
 
     def catalog_installed_finished(self,packages,error):
         self.catalog_scan_busy=False
+        self.catalog_scan_worker=None
         if error:
             self.installed_note.setText('Tarama başarısız: '+error[:200]);return
         self.installed_inventory=packages
