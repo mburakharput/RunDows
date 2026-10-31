@@ -2496,7 +2496,10 @@ class Main(QMainWindow):
                 raise RuntimeError('Kurulum yalnızca Windows üzerinde açılabilir.')
             os.startfile(str(installer))
         except Exception as exc:
-            QMessageBox.warning(self,'Güncelleme engellendi','Kurulum doğrulanamadı: '+str(exc))
+            QMessageBox.warning(self,'Güncelleme engellendi','Kurulum başlatılamadı: '+str(exc))
+            return
+        # Exit only after Windows accepts the installer launch; otherwise keep the app usable.
+        QApplication.instance().quit()
     def open_data_dir(self):
         USER_DIR.mkdir(parents=True,exist_ok=True)
         if sys.platform!='win32':
