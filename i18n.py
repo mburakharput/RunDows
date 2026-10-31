@@ -245,6 +245,16 @@ EN.update({
     "Sorunlu aygıtlar listenin başında": "Devices with issues are listed first",
 })
 
+EN.update({
+    "Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.": "Review hardware, installed driver packages and backups in one place.",
+    "Aygıt seçildiğinde bilgileri burada gösterilir.": "Device details appear here when a device is selected.",
+    "Paket yöneticisi · kurulum onaylı": "Package manager · installation requires approval",
+    "Microsoft Store · mağaza kaynağı": "Microsoft Store · store source",
+    "Topluluk paket yöneticisi · dış bağlantı": "Community package manager · external link",
+    "GitHub projesi · yayıncı doğrulanmadı": "GitHub project · publisher unverified",
+    "Dış kaynak · doğrulanmadı": "External source · unverified",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
