@@ -1592,6 +1592,14 @@ class Main(QMainWindow):
 
     def cancel_install(self):
         if getattr(self,'_install_busy',False) and self.installer_worker:
+            if self.operation_queue.cancel_pending(self._install_operation_id):
+                self.installer_worker.abort=True
+                self.install_finished(0,0)
+                self._install_busy=False
+                self.installer_worker.deleteLater()
+                self.installer_worker=None
+                self.install_cancel_btn.setEnabled(False)
+                return
             self.installer_worker.cancel();self.install_label.setText(translate('Durdurma isteği gönderildi…',self.language))
             self.operation_center.update(self._install_operation_id,state='cancelling',stage='İptal isteği gönderildi')
             self.refresh_operations()
@@ -1873,6 +1881,14 @@ class Main(QMainWindow):
         self.refresh_operations()
 
     def cancel_upgrade(self):
+        if self.upgrade_worker and self.operation_queue.cancel_pending(self._upgrade_operation_id):
+            self.upgrade_worker.abort=True
+            self.upgrade_finished(0,0,True)
+            self._upgrade_busy=False
+            self.upgrade_worker.deleteLater()
+            self.upgrade_worker=None
+            self.set_upgrade_busy(False)
+            return
         if self.upgrade_worker and self.upgrade_worker.isRunning():
             self.upgrade_worker.cancel()
             self.upgrade_label.setText(translate('Durdurma isteği gönderildi…',self.language))
