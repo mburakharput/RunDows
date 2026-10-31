@@ -1141,9 +1141,15 @@ class Main(QMainWindow):
             QMessageBox.information(self,'Windows gerekli','Program envanteri yalnızca Windows üzerinde taranabilir.');return
         self.catalog_scan_busy=True
         self.installed_note.setText('Yüklü programlar arka planda taranıyor…')
-        self.catalog_scan_worker=FullInventoryWorker()
-        self.catalog_scan_worker.completed.connect(self.catalog_installed_finished)
-        self.catalog_scan_worker.start()
+        worker=FullInventoryWorker()
+        self.catalog_scan_worker=worker
+        worker.completed.connect(self.catalog_installed_finished)
+        def finished():
+            self.catalog_scan_busy=False
+            self.catalog_scan_worker=None
+            worker.deleteLater()
+        worker.finished.connect(finished)
+        worker.start()
 
     def change_installer_view(self, mode):
         self.installer_mode=mode
@@ -1254,8 +1260,6 @@ class Main(QMainWindow):
             QMessageBox.warning(self,'Kaldırıcı başlatılamadı',str(exc))
 
     def catalog_installed_finished(self,packages,error):
-        self.catalog_scan_busy=False
-        self.catalog_scan_worker=None
         if error:
             self.installed_note.setText('Tarama başarısız: '+error[:200]);return
         self.installed_inventory=packages
