@@ -1856,11 +1856,11 @@ class Main(QMainWindow):
         self.retry_failed_btn.setEnabled(False)
 
     def retry_failed_upgrades(self):
-        if getattr(self,'_upgrade_busy',False):
+        if getattr(self,'_upgrade_busy',False) or getattr(self,'_upgrade_scan_busy',False):
             return
         previous=getattr(self,'last_failed_upgrades',[])
         available={item['id'] for item in getattr(self,'available_upgrades',[])}
-        valid=[pid for pid in previous if pid in available]
+        valid=list(dict.fromkeys(pid for pid in previous if pid in available))
         if not valid:
             QMessageBox.information(self,'Yeniden deneme',
                 'Başarısız paketler güncel tarama listesinde yok. Önce güncellemeleri tekrar tara.')
