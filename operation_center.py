@@ -8,6 +8,16 @@ _BEARER = re.compile(r"(?i)\bBearer\s+[^\s,;]+")
 _STATES = {"queued", "running", "success", "failed", "cancelled"}
 _FINAL = {"success", "failed", "cancelled"}
 
+def state_label(state, language="tr"):
+    labels = {
+        "tr": {"queued": "Sırada", "running": "Devam ediyor", "success": "Başarılı",
+               "failed": "Başarısız", "cancelled": "İptal edildi"},
+        "en": {"queued": "Queued", "running": "Running", "success": "Completed",
+               "failed": "Failed", "cancelled": "Cancelled"},
+    }
+    return labels["en" if language == "en" else "tr"].get(state, str(state))
+
+
 def redact(value):
     text = str(value or "")
     text = _BEARER.sub("Bearer [REDACTED]", text)
