@@ -7,7 +7,9 @@ settings = next(n for n in ast.walk(TREE) if isinstance(n, ast.FunctionDef) and 
 body = ast.unparse(settings)
 
 def test_settings_cards_have_actions():
-    assert "action=self.show_language_info" in body
+    assert "self.language_combo" in body
+    assert "self.set_language(self.language_combo.currentData())" in body
+    assert "action=self.show_language_info" not in body
     assert "action=self.show_security_info" in body
     assert "action=self.open_data_dir" in body
     assert "action=lambda: self.switch(2)" in body
