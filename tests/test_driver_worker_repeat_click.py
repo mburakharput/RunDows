@@ -28,3 +28,7 @@ def test_repeated_backup_inspection_does_not_use_deleted_qthread():
     assert "self._backup_inspection_busy=False" in code
     assert "self.backup_inspection_worker=None" in code
     assert "self.backup_inspection_worker.isRunning()" not in code
+
+def test_backup_busy_check_precedes_folder_dialog():
+    code=body('review_driver_backup')
+    assert code.index("getattr(self,'_backup_inspection_busy',False)") < code.index('QFileDialog.getExistingDirectory')
