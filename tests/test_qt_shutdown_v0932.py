@@ -11,7 +11,7 @@ def method(name):
 
 def test_close_event_guards_running_threads():
     code = method("closeEvent")
-    assert "worker.isRunning()" in code
+    assert "worker.wait(0)" in code
     assert "event.ignore()" in code
     assert "self.findChildren(QThread)" in code
     assert "super().closeEvent(event)" in code
@@ -24,7 +24,7 @@ def test_worker_reference_retained_until_finished():
     assert "self._retained_workers.discard(w)" in code
 
 def test_updater_waits_for_thread_exit_before_quit():
-    code = method("on_self_update_result")
-    assert "worker.isRunning()" in code
-    assert "worker.finished.connect(" in code
-    assert "QApplication.instance().quit()" in code
+    code = method("finish_self_update_shutdown")
+    assert "worker.wait(0)" in code
+    assert "QTimer.singleShot(" in code
+    assert "self.close()" in code

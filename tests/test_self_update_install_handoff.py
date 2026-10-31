@@ -8,10 +8,10 @@ node=next(n for n in ast.walk(TREE) if isinstance(n,ast.FunctionDef) and n.name=
 code=ast.get_source_segment(SOURCE,node)
 
 def test_verified_installer_launched_before_app_exits():
-    assert 'verify_installer(' in code
-    assert 'os.startfile(str(installer))' in code
-    assert 'QApplication.instance().quit()' in code
-    assert code.index('verify_installer(')<code.index('os.startfile(str(installer))')<code.index('QApplication.instance().quit()')
+    assert 'launch_verified_installer(installer' in code
+    assert 'self.finish_self_update_shutdown()' in code
+    assert code.index('launch_verified_installer(installer') < code.index('self.finish_self_update_shutdown()')
+    assert 'QApplication.instance().quit()' not in code
 
 def test_installer_launch_failure_keeps_app_open():
     assert "safe_failure_detail(exc)" in code

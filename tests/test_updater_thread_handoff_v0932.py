@@ -8,13 +8,15 @@ TREE=ast.parse(SRC)
 def method(name):
     return ast.unparse(next(n for n in ast.walk(TREE) if isinstance(n,ast.FunctionDef) and n.name==name))
 
-def test_updater_exit_waits_for_finished_signal():
+def test_updater_exit_drains_threads_through_normal_close_path():
     code=method("on_self_update_result")
-    assert "os.startfile(str(installer))" in code
-    assert "worker.finished.connect(" in code
-    assert "worker.isRunning()" in code
-    assert code.index("os.startfile(str(installer))") < code.index("worker.finished.connect(")
-    assert "QApplication.instance().quit()" in code
+    assert "launch_verified_installer(installer" in code
+    assert "self.finish_self_update_shutdown()" in code
+    assert "QApplication.instance().quit()" not in code
+    shutdown=method("finish_self_update_shutdown")
+    assert "worker.wait(0)" in shutdown
+    assert "QTimer.singleShot(" in shutdown
+    assert "self.close()" in shutdown
 
 def test_updater_failure_returns_without_quitting():
     code=method("on_self_update_result")

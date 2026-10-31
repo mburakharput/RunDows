@@ -25,7 +25,7 @@ from driver_backup import list_backup_infs, inspect_inf, match_connected_hardwar
 from sources import SEARCH_PROVIDERS, SOURCE_GROUPS, providers_in_group, discovery_url, is_external_unverified
 from services import installed_program_inventory, safe_backup, restore_backup, system_report, read_profile, write_profile, export_drivers, driver_inventory, device_inventory, device_type_label, list_installed_packages, save_event, load_events, select_safe_paths, list_profiles, inspect_backup, list_backups
 
-from PySide6.QtCore import Qt, QSize, QThread, Signal, QUrl, QSettings
+from PySide6.QtCore import Qt, QSize, QThread, Signal, Slot, QTimer, QUrl, QSettings
 from PySide6.QtGui import QIcon, QFont, QColor, QPixmap, QDesktopServices, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout,
@@ -528,16 +528,24 @@ class SelfUpdateWorker(QThread):
         super().__init__(parent)
         self.current = current
         self.update = update
+        self.result = (None, '')
+        self.finished.connect(self.deliver_result)
+    @Slot()
+    def deliver_result(self):
+        # finished can precede thread-local cleanup. Join before opening a modal
+        # dialog or allowing a successor worker to replace this worker.
+        self.wait()
+        self.finished_check.emit(*self.result)
     def run(self):
         try:
             from self_update import find_update, download_verified
             if self.update is None:
-                self.finished_check.emit(find_update(self.current), "")
+                self.result = (find_update(self.current), "")
             else:
                 installer = download_verified(self.update)
-                self.finished_check.emit({"update": self.update, "installer": str(installer)}, "")
+                self.result = ({"update": self.update, "installer": str(installer)}, "")
         except Exception as exc:
-            self.finished_check.emit(None, str(exc))
+            self.result = (None, str(exc))
 
 
 class UpgradeScanWorker(QThread):
@@ -2889,6 +2897,8 @@ class Main(QMainWindow):
             'Bu güvenlik kontrolleri Ayarlar bölümünden kapatılamaz.')
 
     def check_self_update(self):
+        if getattr(self,'_self_update_exit_pending',False):
+            return
         if getattr(self,'self_update_worker',None) is not None and self.self_update_worker.isRunning():
             QMessageBox.information(self,'RunDows','Güncelleme kontrolü devam ediyor.')
             return
@@ -2919,6 +2929,8 @@ class Main(QMainWindow):
         self.self_update_worker.start()
         self.statusBar().showMessage(f'RunDows {version} indiriliyor ve doğrulanıyor...')
     def on_self_update_result(self,result,error):
+        if getattr(self,'_self_update_exit_pending',False):
+            return
         if error:
             self.statusBar().showMessage('RunDows güncelleme doğrulaması başarısız.',8000)
             QMessageBox.warning(self,translate('Güncelleme engellendi',self.language),translate('Kurulum engellendi: ',self.language)+safe_failure_detail(error))
@@ -2926,7 +2938,7 @@ class Main(QMainWindow):
         if result is None:
             QMessageBox.warning(self,'RunDows','İndirilen güncelleme bulunamadı.')
             return
-        from update_verification import verify_installer
+        from self_update import launch_verified_installer, InstallerLaunchCancelled
         import shutil
         installer=Path(result['installer'])
         version=result['update']['version']
@@ -2938,23 +2950,29 @@ class Main(QMainWindow):
             shutil.rmtree(installer.parent,ignore_errors=True)
             return
         try:
-            verify_installer(installer,installer.with_name(f'RunDows-{version}-manifest.json'),
-                installer.with_name(f'RunDows-{version}-manifest.json.sig'),
-                expected_tag=result['update']['tag'])
-            if sys.platform!='win32':
-                raise RuntimeError('Kurulum yalnızca Windows üzerinde açılabilir.')
-            os.startfile(str(installer))
+            launch_verified_installer(installer,result['update'])
+        except InstallerLaunchCancelled:
+            shutil.rmtree(installer.parent,ignore_errors=True)
+            self.statusBar().showMessage('Windows kurulum onayı iptal edildi. RunDows açık kalacak.',8000)
+            return
         except Exception as exc:
             shutil.rmtree(installer.parent,ignore_errors=True)
             QMessageBox.warning(self,translate('Güncelleme engellendi',self.language),translate('Kurulum başlatılamadı: ',self.language)+safe_failure_detail(exc))
             return
-        # Exit only after installer launch and updater QThread have both finished.
-        # Quitting in the result signal can destroy a still-running QThread.
-        worker=getattr(self,'self_update_worker',None)
-        if worker is not None and worker.isRunning():
-            worker.finished.connect(lambda: QApplication.instance().quit())
-        else:
-            QApplication.instance().quit()
+        # Keep installer assets: Windows may still be reading them. Disable new
+        # user operations and drain every worker through the normal close path.
+        self._self_update_exit_pending=True
+        self.setEnabled(False)
+        self.finish_self_update_shutdown()
+
+    def finish_self_update_shutdown(self):
+        workers=set(self.findChildren(QThread)) | getattr(self,'_retained_workers',set())
+        for worker in workers:
+            if not worker.wait(0):
+                self.statusBar().showMessage('Kurulum başlatıldı. Devam eden işlemlerin bitmesi bekleniyor...')
+                QTimer.singleShot(100,self.finish_self_update_shutdown)
+                return
+        self.close()
     def retain_worker(self,worker):
         """Keep QThread alive until finished, even if a result handler starts its successor."""
         if not hasattr(self,'_retained_workers'):
@@ -2975,12 +2993,12 @@ class Main(QMainWindow):
             worker=getattr(self,name,None)
             if isinstance(worker,QThread):
                 try:
-                    if worker.isRunning():active.append(name)
+                    if not worker.wait(0):active.append(name)
                 except RuntimeError:
                     continue  # Qt object already released
         for worker in self.findChildren(QThread):
             try:
-                if worker.isRunning():active.append('background thread')
+                if not worker.wait(0):active.append('background thread')
             except RuntimeError:
                 continue
         if active:

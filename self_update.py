@@ -1,5 +1,6 @@
 """RunDows self-update: download three assets and verify before exposing installer."""
 import json
+import sys
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -11,6 +12,80 @@ MAX_PAGES = 20
 MAX_MANIFEST = 16384
 MAX_SIGNATURE = 1024
 MAX_INSTALLER = 1024 * 1024 * 1024
+
+class InstallerLaunchCancelled(OSError):
+    """Windows consent was cancelled; the application must stay open."""
+
+def launch_verified_installer(installer, update):
+    """Reverify immediately before requesting a synchronous Windows launch.
+
+    Success means Windows started the installer, not that installation completed.
+    Never use a shell command or silently retry with elevated privileges.
+    """
+    version = update['version']
+    version_tuple(version)
+    if update.get('tag') != 'RunDows-v' + version:
+        raise UnsafeUpdate('Update tag mismatch')
+    installer = Path(installer).absolute()
+    if installer.name != f'RunDows-{version}-Setup-x64.exe':
+        raise UnsafeUpdate('Unexpected installer filename')
+    verify_installer(installer, installer.with_name(f'RunDows-{version}-manifest.json'),
+                     installer.with_name(f'RunDows-{version}-manifest.json.sig'),
+                     expected_tag=update['tag'])
+    if sys.platform != 'win32':
+        raise OSError('Kurulum yalnızca Windows üzerinde açılabilir.')
+    _launch_windows_installer(installer)
+
+def _launch_windows_installer(installer):
+    import ctypes
+    from ctypes import wintypes
+
+    class ShellExecuteInfo(ctypes.Structure):
+        _fields_ = [('cbSize', wintypes.DWORD), ('fMask', wintypes.ULONG),
+                    ('hwnd', wintypes.HWND), ('lpVerb', wintypes.LPCWSTR),
+                    ('lpFile', wintypes.LPCWSTR), ('lpParameters', wintypes.LPCWSTR),
+                    ('lpDirectory', wintypes.LPCWSTR), ('nShow', ctypes.c_int),
+                    ('hInstApp', wintypes.HINSTANCE), ('lpIDList', ctypes.c_void_p),
+                    ('lpClass', wintypes.LPCWSTR), ('hkeyClass', wintypes.HKEY),
+                    ('dwHotKey', wintypes.DWORD), ('hIcon', wintypes.HANDLE),
+                    ('hProcess', wintypes.HANDLE)]
+
+    shell = ctypes.WinDLL('shell32', use_last_error=True)
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    ole = ctypes.WinDLL('ole32', use_last_error=True)
+    shell.ShellExecuteExW.argtypes = [ctypes.POINTER(ShellExecuteInfo)]
+    shell.ShellExecuteExW.restype = wintypes.BOOL
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.CloseHandle.restype = wintypes.BOOL
+    ole.CoInitializeEx.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+    ole.CoInitializeEx.restype = ctypes.c_long
+    ole.CoUninitialize.argtypes = []
+    ole.CoUninitialize.restype = None
+    initialized = ole.CoInitializeEx(None, 0x2 | 0x4)
+    # An existing COM apartment (RPC_E_CHANGED_MODE) is also usable.
+    if initialized < 0 and initialized != -2147417850:
+        raise OSError('Windows kurulum başlatıcısı hazırlanamadı.')
+    info = ShellExecuteInfo()
+    info.cbSize = ctypes.sizeof(info)
+    # NOCLOSEPROCESS | NOASYNC | FLAG_NO_UI. Keep security prompts enabled.
+    info.fMask = 0x40 | 0x100 | 0x400
+    info.lpVerb = 'open'
+    info.lpFile = str(installer)
+    info.lpDirectory = str(installer.parent)
+    info.nShow = 1
+    try:
+        if not shell.ShellExecuteExW(ctypes.byref(info)):
+            error = ctypes.get_last_error()
+            if error == 1223:
+                raise InstallerLaunchCancelled('Windows kurulum onayı iptal edildi.')
+            raise ctypes.WinError(error)
+        if not info.hProcess:
+            raise OSError('Windows kurulum işleminin başladığını doğrulayamadı.')
+    finally:
+        if info.hProcess:
+            kernel.CloseHandle(info.hProcess)
+        if initialized >= 0:
+            ole.CoUninitialize()
 
 def version_tuple(value):
     parts = value.split(".")

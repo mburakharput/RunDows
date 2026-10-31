@@ -43,9 +43,9 @@ def test_device_detail_translation_and_identity_preservation():
 def test_failed_update_launch_cleans_verified_downloads():
     code = body("on_self_update_result")
     assert "shutil.rmtree(installer.parent, ignore_errors=True)" in code
-    assert "verify_installer(" in code
-    assert code.index("verify_installer(") < code.index("os.startfile(")
-    assert "QApplication.instance().quit()" in code
+    assert "launch_verified_installer(" in code
+    assert code.index("launch_verified_installer(") < code.index("self.finish_self_update_shutdown()")
+    assert "QApplication.instance().quit()" not in code
 
 
 def test_qt_widget_structure_and_package_integrity():
@@ -74,7 +74,7 @@ def test_qt_device_details_widget_renders_in_both_languages():
 
 def test_shutdown_refuses_to_destroy_live_threads():
     code=body("closeEvent")
-    assert "worker.isRunning()" in code
+    assert "worker.wait(0)" in code
     assert "event.ignore()" in code
     assert "super().closeEvent(event)" in code
     assert "worker.terminate()" not in code
