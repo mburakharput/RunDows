@@ -21,3 +21,13 @@ def test_completion_does_not_rescan_before_worker_finishes():
 def test_upgrade_busy_guards_scan_and_retry():
     for name in ('scan_updates','preview_upgrade','retry_failed_upgrades','update_upgrade_selection_buttons'):
         assert "getattr(self,'_upgrade_busy',False)" in body(name)
+
+def test_controls_reset_on_upgrade_thread_finished():
+    code=body('preview_upgrade')
+    assert code.index('self.upgrade_worker=None') < code.index('self.set_upgrade_busy(False)') < code.index('self.scan_updates()')
+
+def test_failed_retry_waits_until_scan_finishes():
+    assert 'self.retry_failed_btn.setEnabled(False)' in body('upgrade_finished')
+    code=body('scan_updates')
+    assert "failed=set(getattr(self,'last_failed_upgrades',[]))" in code
+    assert "self.retry_failed_btn.setEnabled(bool(failed & available))" in code
