@@ -1491,7 +1491,7 @@ class Main(QMainWindow):
         if not ids:QMessageBox.information(self,'RunDows','Önce güncellenecek programları seç veya tarama yap.');return
         if sys.platform!='win32':return
         if getattr(self,'_upgrade_busy',False):return
-        desc='\n'.join'• '+next((i['name']+' ('+i['current']+' → '+i['available']+')' for i in self.available_upgrades if i['id']==pid),pid) for pid in ids)
+        desc='\n'.join('• '+next((i['name']+' ('+i['current']+' → '+i['available']+')' for i in self.available_upgrades if i['id']==pid),pid) for pid in ids)
         response=QMessageBox.question(self,'Güncellemeleri onayla',f'{len(ids)} paket güncellenecek:\n\n{desc}\n\nBazı paketler yönetici izni isteyebilir. Devam edilsin mi?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
         if response!=QMessageBox.StandardButton.Yes:return
         self.upgrade_panel.show()
