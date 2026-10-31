@@ -291,6 +291,14 @@ EN.update({
     "Aygıt taraması başarısız: ": "Device scan failed: ",
 })
 
+EN.update({
+    "SONUÇ: ": "RESULT: ",
+    "Bazı paketler başarısız": "Some packages failed",
+    "Güncelleme tamamlandı; işlem sonlanınca liste yeniden taranacak…": "Update finished; the list will be rescanned after the task ends…",
+    "drivers": "Drivers", "devices": "Devices", "backup": "Backup",
+    "restore": "Restore", "upgrade": "Upgrade", "install": "Installation",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
