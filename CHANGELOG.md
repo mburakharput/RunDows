@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Ed25519 yayın imzalama aracı büyük Windows kurulum dosyalarının SHA-256 özetini artık 1 MiB parçalarla hesaplıyor; imzalı manifest alanları değiştirilmedi.
+- Parçalı özet hesaplama ve manifest sözleşmesi için regresyon testleri eklendi.
+
+
 - Manuel GitHub Actions paketlemesi ile yerel Windows paketlemesi aynı doğrulamalı betiği kullanıyor; simge, sürüm bilgisi, PyNaCl/cffi ve Inno Setup kontrolleri ortaklaştırıldı.
 - Action çalıştırma isteğindeki sürüm, kaynak kod ve `release-config.json` sürümüyle eşleşmezse paketleme durduruluyor. Yayın otomatik başlamıyor.
 
