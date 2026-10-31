@@ -30,12 +30,14 @@ def test_dashboard_hero_is_compact():
     assert "def toggle_operation_details(self, checked):" in SOURCE
     assert "self.operation_expand_toggle.setText('Ayrıntıları gizle  ▴' if checked else 'Ayrıntıları aç  ▾')" in SOURCE
 
-def test_quick_actions_are_above_status_cards():
+def test_quick_actions_replace_redundant_status_cards():
     page=SOURCE.split("    def build_page(self,i,l):",1)[1].split("    def dashboard_snapshot(self):",1)[0]
-    assert page.index("l.addWidget(label('Hızlı İşlemler',17,True))") < page.index("metrics=QGridLayout()")
     assert page.index("l.addWidget(panel(hero))") < page.index("l.addWidget(label('Hızlı İşlemler',17,True))")
+    assert page.index("l.addWidget(label('Hızlı İşlemler',17,True))") < page.index("l.addWidget(label('Sistem Bilgileri',17,True))")
+    assert "metrics=QGridLayout()" not in page
     assert "operation_head.addWidget(self.operation_expand_toggle)" in page
     assert "opbox.addLayout(operation_head)" in page
+    assert "if not hasattr(self,'dashboard_recent'):return" in SOURCE
 
 def test_no_operations_have_clear_summary():
     assert "summary='Henüz işlem yapılmadı.'" in SOURCE
