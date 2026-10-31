@@ -60,3 +60,14 @@ def test_other_module_translations_are_present():
     assert module.translate("Donanımı tara / yenile","en")=="Scan / refresh hardware"
     assert module.translate("Klasör yedeği oluştur","en")=="Back up folder"
     assert module.translate("Sistem özeti henüz yenilenmedi.","en")!="Sistem özeti henüz yenilenmedi."
+
+def test_sidebar_padding_and_live_installer_filter_translations():
+    from importlib.util import spec_from_file_location, module_from_spec
+    spec=spec_from_file_location("rundows_i18n2",ROOT/"i18n.py")
+    module=module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.translate("   Ana Sayfa","en")=="   Home"
+    assert module.translate("Gerekli Programlar","en")=="Recommended Apps"
+    assert module.translate("Program ara...","en")=="Search apps..."
+    assert "self.original_combo_text(self.installer_view)" in method("change_installer_view")
+    assert "self.original_combo_text(self.cat)" in method("refresh_catalog")
