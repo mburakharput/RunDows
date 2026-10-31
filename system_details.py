@@ -167,3 +167,42 @@ def home_system_summary():
     except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
         pass
     return summary
+
+def cpu_model_summary(raw):
+    """Use explicit Intel model numbers only; avoid speculative generations."""
+    import re
+    name = str(raw or "").strip()
+    match = re.search(r"\b(i[3579])-(\d{4,5})[A-Za-z0-9]*\b", name, re.I)
+    if not match:
+        return name or "Bilgi alınamadı"
+    digits = match.group(2)
+    generation = int(digits[:2]) if len(digits) == 5 else int(digits[0])
+    if not 1 <= generation <= 20:
+        return name
+    return f"Intel Core {match.group(1).lower()} · {generation}. nesil · {name}"
+
+
+def home_drive_summary():
+    """List local fixed drive letters with used/total and free space, one per line."""
+    if sys.platform != "win32":
+        return "Yalnızca Windows"
+    try:
+        import ctypes
+        mask = ctypes.windll.kernel32.GetLogicalDrives()
+        lines = []
+        for n in range(26):
+            if not (mask & (1 << n)):
+                continue
+            drive = f"{chr(65+n)}:\\"
+            if ctypes.windll.kernel32.GetDriveTypeW(drive) != 3:
+                continue
+            try:
+                usage = shutil.disk_usage(drive)
+                total = usage.total / (1024**3)
+                free = usage.free / (1024**3)
+                lines.append(f"{drive[:2]} · {total:.1f} GB toplam · {free:.1f} GB boş")
+            except OSError:
+                lines.append(f"{drive[:2]} · Bilgi alınamadı")
+        return "\n".join(lines) if lines else "Yerel sürücü bulunamadı"
+    except (OSError, AttributeError, ValueError):
+        return "Bilgi alınamadı"
