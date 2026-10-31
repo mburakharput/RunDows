@@ -67,19 +67,31 @@ def find_update(current_version):
 
 def _download(url, destination, limit):
     req = urllib.request.Request(url, headers={"User-Agent": "RunDows-Updater"})
-    with urllib.request.urlopen(req, timeout=60) as response, open(destination, "xb") as output:
+    with urllib.request.urlopen(req, timeout=60) as response:
         # GitHub release assets redirect to GitHub's asset CDN over HTTPS.
         if urlparse(response.geturl()).scheme != "https":
             raise UnsafeUpdate("Insecure asset redirect")
-        count = 0
-        while True:
-            chunk = response.read(1024*1024)
-            if not chunk:
-                break
-            count += len(chunk)
-            if count > limit:
+        advertised = response.headers.get("Content-Length")
+        if advertised is not None:
+            try:
+                advertised_size = int(advertised)
+            except (TypeError, ValueError) as exc:
+                raise UnsafeUpdate("Invalid download content length") from exc
+            if advertised_size < 0 or advertised_size > limit:
                 raise UnsafeUpdate("Update exceeds allowed size")
-            output.write(chunk)
+        output = open(destination, "xb")
+        try:
+            count = 0
+            while True:
+                chunk = response.read(min(1024*1024, limit-count+1))
+                if not chunk:
+                    break
+                count += len(chunk)
+                if count > limit:
+                    raise UnsafeUpdate("Update exceeds allowed size")
+                output.write(chunk)
+        finally:
+            output.close()
 
 def download_verified(update):
     # Retain verified update in a dedicated temp directory until user opts to open it.
