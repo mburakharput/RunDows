@@ -4,6 +4,10 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $releaseConfig = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-config.json') -Raw | ConvertFrom-Json
 $version = [string]$releaseConfig.version
+$mainSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'main.py') -Raw -Encoding UTF8
+$versionMatch = [regex]::Match($mainSource, '(?m)^APP_VERSION\s*=\s*["'']([^"'']+)["'']')
+if (-not $versionMatch.Success) { throw 'main.py icinde APP_VERSION bulunamadi.' }
+if ($versionMatch.Groups[1].Value -ne $version) { throw "Surum uyusmazligi: main.py=$($versionMatch.Groups[1].Value), release-config.json=$version" }
 if (-not (Get-Command py -ErrorAction SilentlyContinue)) { throw 'Python launcher (py) gerekli. Python 3.12, 3.13 veya 3.14 kurun.' }
 $python = $null
 foreach ($v in @('3.12','3.13','3.14')) {
