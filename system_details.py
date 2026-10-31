@@ -111,3 +111,59 @@ def formatted_system_report(report):
             for name, value in item.items():
                 lines.append(f"  {name}: {value}")
     return "\n".join(lines)
+
+def home_system_summary():
+    """Lightweight Windows edition and physical drive overview for dashboard cards."""
+    summary = {"windows": f"{platform.system()} {platform.release()}",
+               "storage": "Bilgi alınamadı"}
+    if sys.platform != "win32":
+        return summary
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as key:
+            product = str(winreg.QueryValueEx(key, "ProductName")[0])
+            build = str(winreg.QueryValueEx(key, "CurrentBuildNumber")[0])
+            try:
+                display = str(winreg.QueryValueEx(key, "DisplayVersion")[0])
+            except OSError:
+                display = ""
+            # Windows 11 may still identify as Windows 10 in ProductName.
+            if build.isdigit() and int(build) >= 22000:
+                product = product.replace("Windows 10", "Windows 11")
+            summary["windows"] = " · ".join(p for p in (product, display, f"Derleme {build}") if p)
+    except (OSError, ValueError):
+        pass
+    script = (
+        "$ErrorActionPreference='Stop';"
+        "@(Get-PhysicalDisk -ErrorAction Stop |"
+        " Select-Object FriendlyName,MediaType,Size) |"
+        " ConvertTo-Json -Compress"
+    )
+    try:
+        process = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True, text=True, timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if process.returncode == 0 and process.stdout.strip():
+            disks = json.loads(process.stdout)
+            if isinstance(disks, dict):
+                disks = [disks]
+            descriptions = []
+            for disk in disks if isinstance(disks, list) else []:
+                if not isinstance(disk, dict):
+                    continue
+                media = str(disk.get("MediaType") or "").strip()
+                if media.casefold() not in ("ssd", "hdd"):
+                    media = "Disk"
+                try:
+                    capacity = f"{int(disk.get('Size')) / 10**9:.0f} GB"
+                except (ValueError, TypeError, OverflowError):
+                    capacity = "kapasite bilinmiyor"
+                descriptions.append(f"{media} · {capacity}")
+            if descriptions:
+                summary["storage"] = " | ".join(descriptions[:4])
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+        pass
+    return summary
