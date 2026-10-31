@@ -1,6 +1,6 @@
 #define AppName "RunDows"
 #ifndef AppVersion
-  #define AppVersion "0.9.30"
+  #define AppVersion "0.9.31"
 #endif
 [Setup]
 AppId={{E1480BF4-3A9A-459A-A76B-9CA100A91FA2}
