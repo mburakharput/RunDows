@@ -1,0 +1,33 @@
+"""Home overview shows an edition/build and actual disk media types safely."""
+import ast
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT=Path(__file__).resolve().parents[1]
+SOURCE=(ROOT/"main.py").read_text(encoding="utf-8")
+DETAILS=(ROOT/"system_details.py").read_text(encoding="utf-8")
+
+def test_summary_wired_into_existing_home_cards():
+    ast.parse(SOURCE)
+    assert "home_system_summary()" in SOURCE
+    assert "'windows_version':home_summary.get('windows')" in SOURCE
+    assert "'disk_detail':home_summary.get('storage','Bilgi alınamadı')" in SOURCE
+    assert "self.dashboard_detail_cards.items()" in SOURCE
+
+def test_summary_is_safe_outside_windows():
+    import system_details
+    with patch.object(system_details.sys,"platform","linux"):
+        report=system_details.home_system_summary()
+    assert report["storage"] == "Bilgi alınamadı"
+
+def test_disk_media_and_capacity_are_normalized_without_identifiers():
+    import system_details
+    class Result:
+        returncode=0
+        stdout='[{"FriendlyName":"PrivateDiskName","MediaType":"SSD","Size":512110190592},{"MediaType":"HDD","Size":1000204886016}]'
+    with patch.object(system_details.sys,"platform","win32"), patch.dict(sys.modules,{"winreg":None}), patch.object(system_details.subprocess,"run",return_value=Result()):
+        report=system_details.home_system_summary()
+    assert "SSD · 512 GB" in report["storage"]
+    assert "HDD · 1000 GB" in report["storage"]
+    assert "PrivateDiskName" not in report["storage"]
