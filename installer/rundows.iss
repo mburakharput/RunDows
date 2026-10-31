@@ -29,7 +29,7 @@ RestartApplications=no
 SetupIconFile=..\build\rundows.ico
 UninstallDisplayIcon={app}\RunDows.exe
 [Languages]
-Name: "turkish"; MessagesFile: "compiler:Languages\\Turkish.isl"
+Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Files]
 Source: "..\dist\RunDows\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
