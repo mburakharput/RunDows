@@ -2,6 +2,8 @@
 
 Unknown strings remain unchanged rather than displaying misleading translations.
 """
+import re
+
 EN = {
     "Ana Sayfa": "Home", "Program Kurucu": "App Installer",
     "Güncelleme Merkezi": "Update Center", "Kurulum Profilleri": "Setup Profiles",
@@ -225,14 +227,41 @@ EN.update({
 "Sonuç ve işlem geçmişi":"Results and activity",
 })
 
+EN.update({
+    "Tarandı": "Scanned",
+    "Tamamlandı": "Completed",
+    "Sürücü envanteri": "Driver inventory",
+    "Donanım taraması": "Hardware scan",
+    "Paket yöneticisi · kurulum onaylı": "Package manager · confirmation required",
+    "0 kurulabilir Winget paketi seçildi": "0 installable Winget packages selected",
+    "İçe aktarılan profilde katalog dışı paketler varsa seçili sayısına dahildir; kurulumdan önce tüm kimlikler onay ekranında listelenir.": "Packages imported from outside the catalog count toward the selection; all package IDs are shown for approval before installation.",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
     if text in EN:
         return EN[text]
+    match=re.fullmatch(r"(\\d+) sonuç · (\\d+) aynı adla farklı kaynak eşleşmesi\\. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez\\.",text)
+    if match:
+        return f"{match.group(1)} results · {match.group(2)} cross-source name matches. Source identities are preserved; security or version equivalence is not guaranteed."
+    match=re.fullmatch(r"(\\d+) kurulabilir Winget paketi seçildi",text)
+    if match:
+        return f"{match.group(1)} installable Winget packages selected"
+    match=re.fullmatch(r"(\\d+) başarılı / (\\d+) başarısız",text)
+    if match:
+        return f"{match.group(1)} successful / {match.group(2)} failed"
+    match=re.fullmatch(r"(\\d+) aygıt incelendi\\.",text)
+    if match:
+        return f"{match.group(1)} devices inspected."
+    if text.startswith("Sürücü envanteri · "):
+        return text.replace("Sürücü envanteri · ","Driver inventory · ",1)
+    if text.startswith("Donanım taraması · "):
+        return text.replace("Donanım taraması · ","Hardware scan · ",1)
     stripped=text.strip()
-    if len(stripped)>3 and stripped[:2].isdigit() and stripped[2]==' ':
-        return text.replace(stripped, stripped[:3]+EN.get(stripped[3:],stripped[3:]),1)
+    numbered=re.fullmatch(r"(\\d{2})(\\s+)(.+)",stripped)
+    if numbered and numbered.group(3) in EN:
+        return numbered.group(1)+numbered.group(2)+EN[numbered.group(3)]
     if stripped in EN:
         return text[:len(text)-len(text.lstrip())]+EN[stripped]+text[len(text.rstrip()):]
     if stripped.endswith(" kayıt gösteriliyor") and stripped.split(" ",1)[0].isdigit():
