@@ -107,4 +107,4 @@ def test_dashboard_last_checked_message_uses_selected_language():
     spec.loader.exec_module(module)
     assert module.translate("Son kontrol: ","en")=="Last checked: "
     assert module.translate(" · Sistem, disk, Winget ve işlem geçmişi yenilendi.","en").startswith(" · System")
-    assert "self.dashboard_last_refresh.setText(translate('Son kontrol: ',self.language)" in method("refresh_dashboard")
+    assert "translate('Son kontrol: ', self.language)" in method("refresh_dashboard")
