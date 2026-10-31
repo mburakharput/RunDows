@@ -913,10 +913,10 @@ class Main(QMainWindow):
             metrics=QGridLayout();metrics.setSpacing(12)
             self.dashboard_metrics={}
             for j,(key,title_text,icon_name) in enumerate([
-                ('system','İşletim sistemi','Sistem durumu'),
-                ('disk','Disk kullanımı','Son yedek'),
-                ('winget','Winget erişimi','Güncelleme bekleyen'),
-                ('backup','Son yedek','Dosyaları yedekle'),
+                ('installed','Yüklü programlar','Program kur'),
+                ('updates','Bekleyen güncellemeler','Güncelleme bekleyen'),
+                ('drivers','Sürücü taraması','Sistem durumu'),
+                ('activity','Son işlem','Son yedek'),
             ]):
                 inner=vbox(8);line=hbox(9);ico=QLabel();ico.setPixmap(card_icon(icon_name).pixmap(38,38));ico.setFixedSize(44,44);line.addWidget(ico);line.addWidget(label(title_text,12,True),1);inner.addLayout(line)
                 value=label('Kontrol ediliyor…',12,True);value.setObjectName('dashboardValue');inner.addWidget(value)
@@ -1005,7 +1005,16 @@ class Main(QMainWindow):
                 for key,widget in self.dashboard_detail_cards.items():
                     widget.setText(detail_values.get(key,'—'))
                     widget.setToolTip(detail_values.get(key,'—'))
-            for key,widget in self.dashboard_metrics.items(): widget.setText(values.get(key,'—'))
+            installed=getattr(self,'installed_inventory',[])
+            upgrades=getattr(self,'available_upgrades',[])
+            devices=getattr(self,'device_records',[])
+            status={
+                'installed': f'{len(installed)} kayıt' if installed else 'Listeyi tarayın',
+                'updates': f'{len(upgrades)} güncelleme' if getattr(self,'upgrades_scanned_once',False) else 'Henüz taranmadı',
+                'drivers': f'{len(devices)} aygıt' if devices else 'Henüz taranmadı',
+                'activity': (str(events[0].get('status') or events[0].get('type') or 'Kayıt var')[:55] if events else 'Henüz kayıt yok'),
+            }
+            for key,widget in self.dashboard_metrics.items(): widget.setText(status.get(key,'—'))
             table=self.dashboard_recent;table.setRowCount(0)
             for event in events:
                 row=table.rowCount();table.insertRow(row)
