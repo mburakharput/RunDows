@@ -1,7 +1,7 @@
 """RunDows 0.9.31 — Windows installation and management center."""
 import json
 from i18n import translate
-from system_details import detailed_system_report, formatted_system_report, home_system_summary, home_drive_summary, cpu_model_summary
+from system_details import detailed_system_report, formatted_system_report, home_system_summary, home_drive_summary, cpu_model_summary, windows_cpu_name
 from operation_feedback import operation_result, safe_failure_detail, installer_error_hint
 from operation_center import OperationCenter, redact, state_label
 from operation_queue import OperationQueue
@@ -1254,7 +1254,7 @@ class Main(QMainWindow):
             if hasattr(self,'dashboard_detail_cards'):
                 detail_values={
                     'windows_version':home_summary.get('windows') or str(report.get('system','—'))+' '+str(report.get('release','')),
-                    'processor':cpu_model_summary(report.get('processor') or platform.processor()),
+                    'processor':cpu_model_summary(windows_cpu_name(report.get('processor') or platform.processor())),
                     'architecture':str(report.get('machine','—')),
                     'memory':self.dashboard_memory_text(),
                     'disk_detail':home_drive_summary(),
