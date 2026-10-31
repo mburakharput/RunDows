@@ -273,6 +273,13 @@ EN.update({
 
 EN.update({"İşlem devam ediyor": "Operation in progress", "Devam eden işlemler bitmeden RunDows kapatılamaz. İşlem tamamlanınca tekrar deneyin.": "RunDows cannot close while an operation is running. Try again when it finishes."})
 
+EN.update({
+    "Güncelleme kontrolü başarısız": "Update check failed",
+    "Güncelleme engellendi": "Update blocked",
+    "Kurulum engellendi: ": "Installation blocked: ",
+    "Kurulum başlatılamadı: ": "Installer could not be launched: ",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
