@@ -94,6 +94,19 @@ def download_verified(update):
              f"RunDows-{version}-manifest.json.sig")
     if not isinstance(update.get("assets"), dict) or set(update["assets"]) != set(names):
         raise UnsafeUpdate("Unexpected update asset filenames")
+    # Validate source URLs again at the download boundary, not only during discovery.
+    for name in names:
+        url = update["assets"][name]
+        if not isinstance(url, str):
+            raise UnsafeUpdate("Invalid update asset URL")
+        parsed = urlparse(url)
+        expected_path = ("/mburakharput/uygulama-guncellemeleri/releases/download/"
+                         + update["tag"] + "/" + name)
+        if (parsed.scheme != "https" or parsed.hostname != "github.com"
+                or parsed.port not in (None, 443) or parsed.username is not None
+                or parsed.password is not None or parsed.path != expected_path
+                or parsed.query or parsed.fragment):
+            raise UnsafeUpdate("Invalid update asset URL")
     folder = Path(tempfile.mkdtemp(prefix="RunDows-verified-"))
     try:
         for name in names:
