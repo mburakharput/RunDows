@@ -42,29 +42,14 @@ MENU = [
     ("checklist", "Kurulum Asistanı"), ("history", "İşlem Geçmişi"), ("settings", "Ayarlar"),
 ]
 # Curated publisher pages only; these entries are links, never installation commands.
+# Only programs without a known package entry in the curated Winget catalog.
+# Manual links never download or execute installers automatically.
 OFFICIAL_DOWNLOADS = [
     ('Intel Driver & Support Assistant','Intel','https://www.intel.com/content/www/us/en/support/detect.html','Araçlar'),
     ('AMD Sürücü Destek','AMD','https://www.amd.com/en/support.html','Araçlar'),
     ('NVIDIA Yazılımları','NVIDIA','https://www.nvidia.com/en-us/software/','Araçlar'),
-    ('VLC media player','VideoLAN','https://www.videolan.org/vlc/download-windows.html','Medya'),
-    ('7-Zip','7-Zip','https://www.7-zip.org/download.html','Araçlar'),
-    ('LibreOffice','The Document Foundation','https://www.libreoffice.org/download/download-libreoffice/','Ofis'),
-    ('Mozilla Firefox','Mozilla','https://www.mozilla.org/firefox/new/','İnternet'),
-    ('Brave','Brave Software','https://brave.com/download/','İnternet'),
-    ('Bitwarden','Bitwarden','https://bitwarden.com/download/','Güvenlik'),
-    ('KeePassXC','KeePassXC','https://keepassxc.org/download/','Güvenlik'),
-    ('SumatraPDF','SumatraPDF','https://www.sumatrapdfreader.org/download-free-pdf-viewer','Ofis'),
-    ('Everything','voidtools','https://www.voidtools.com/downloads/','Verimlilik'),
-    ('ShareX','ShareX','https://getsharex.com/','Verimlilik'),
-    ('Microsoft PowerToys','Microsoft','https://learn.microsoft.com/windows/powertoys/install','Verimlilik'),
-    ('HandBrake','HandBrake','https://handbrake.fr/downloads.php','Medya'),
-    ('Audacity','Audacity','https://www.audacityteam.org/download/','Medya'),
-    ('OBS Studio','OBS Project','https://obsproject.com/download','Medya'),
-    ('Notepad++','Notepad++','https://notepad-plus-plus.org/downloads/','Araçlar'),
-    ('GIMP','GIMP','https://www.gimp.org/downloads/','Medya'),
-    ('Telegram Desktop','Telegram','https://desktop.telegram.org/','İletişim'),
-    ('Zoom Workplace','Zoom','https://zoom.us/download','İletişim'),
 ]
+
 # Catalog entries are exact winget IDs; app installation always requires confirmation.
 CATALOG = [
     ("Google Chrome", "Google", "Google.Chrome", "İnternet"),
@@ -1139,7 +1124,8 @@ class Main(QMainWindow):
         if self.source_filter:
             self.compare_note.setText(f'{len(view_items)} sonuç · {len(matches)} aynı adla farklı kaynak eşleşmesi. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez.')
         official_rows=[entry for entry in OFFICIAL_DOWNLOADS
-                       if self.installer_mode=='Gerekli Programlar'
+                       if entry[0].casefold() not in {p[0].casefold() for p in CATALOG}
+                       and self.installer_mode=='Gerekli Programlar'
                        and (not term or term in (entry[0]+' '+entry[1]).casefold())
                        and (cat=='Tüm kategoriler' or cat==entry[3])]
         self.catalog.setRowCount(len(rows)+len(github_rows)+len(other_rows)+len(official_rows))
