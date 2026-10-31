@@ -59,5 +59,7 @@ def test_only_home_quick_actions_use_compact_tile_style():
     quick=page.split("            self.grid(l,[self.tile('Program kur'",1)[1].split("],3)",1)[0]
     assert quick.count("compact=True") == 6
     assert "def tile(self,name,desc,action=None,number=None,primary=False,compact=False):" in SOURCE
-    assert "if compact:shortcut.setFixedHeight(30)" in SOURCE
-    assert "card.setMaximumHeight(132)" in SOURCE
+    assert "if action and not compact:" in SOURCE
+    assert "title_button=QPushButton(name)" in SOURCE
+    assert "title_button.clicked.connect(" in SOURCE
+    assert "card.setMaximumHeight(100)" in SOURCE
