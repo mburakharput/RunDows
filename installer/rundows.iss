@@ -33,9 +33,10 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Files]
 Source: "..\dist\RunDows\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\build\rundows.ico"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{group}\RunDows"; Filename: "{app}\RunDows.exe"
-Name: "{autodesktop}\RunDows"; Filename: "{app}\RunDows.exe"; Tasks: desktopicon
+Name: "{group}\RunDows"; Filename: "{app}\RunDows.exe"; IconFilename: "{app}\rundows.ico"
+Name: "{autodesktop}\RunDows"; Filename: "{app}\RunDows.exe"; IconFilename: "{app}\rundows.ico"; Tasks: desktopicon
 [Tasks]
 Name: "desktopicon"; Description: "Masaüstü kısayolu oluştur"; GroupDescription: "Kısayollar:"
 [Run]
