@@ -1174,7 +1174,7 @@ class Main(QMainWindow):
                       + [{'name':r['name'], 'source':r['source']} for r in other_rows])
         matches = [values for values in comparison_groups(view_items).values() if len({v['source'] for v in values}) > 1]
         if self.source_filter:
-            self.compare_note.setText(f'{len(view_items)} sonuç · {len(matches)} aynı adla farklı kaynak eşleşmesi. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez.')
+            self.compare_note.setText(translate(f'{len(view_items)} sonuç · {len(matches)} aynı adla farklı kaynak eşleşmesi. Kaynak kimlikleri korunur; güvenlik veya sürüm eşitliği garanti edilmez.',self.language))
         official_rows=[entry for entry in OFFICIAL_DOWNLOADS
                        if entry[0].casefold() not in {p[0].casefold() for p in CATALOG}
                        and self.installer_mode=='Gerekli Programlar'
@@ -1186,7 +1186,7 @@ class Main(QMainWindow):
             wrap=QWidget();wlay=QHBoxLayout(wrap);wlay.setContentsMargins(10,0,0,0);wlay.addWidget(check);wlay.addStretch();self.catalog.setCellWidget(i,0,wrap)
             for j,value in enumerate(((name+'  ✓ Yüklü') if pid in self.installed_catalog_ids else name,publisher,pid),start=2):self.catalog.setItem(i,j,QTableWidgetItem(value))
             self.catalog.item(i,2).setIcon(package_icon(pid,name))
-            self.catalog.setItem(i,5,QTableWidgetItem(source_classification('winget')))
+            self.catalog.setItem(i,5,QTableWidgetItem(translate(source_classification('winget'),self.language)))
             self.catalog.setRowHeight(i,47)
         for offset,repo in enumerate(github_rows):
             index=len(rows)+offset
@@ -2040,7 +2040,7 @@ class Main(QMainWindow):
         if QMessageBox.question(self,'Geri yüklemeyi onayla',question,QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
         self.start_task('Dosya geri yükleme',restore_backup,(Path(source),Path(dest)),'restore','Başarılı',lambda count:f'{count} dosya geri yüklendi.')
     def drivers(self,l):
-        self.title(l,'Sürücü Merkezi','Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.')
+        self.title(l,'Sürücü Merkezi',translate('Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.',self.language))
         row=hbox();self.devices_scan_btn=button('Donanımı tara / yenile',self.scan_devices,True);row.addWidget(self.devices_scan_btn)
         row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
         self.driver_sections=QStackedWidget()
@@ -2061,7 +2061,7 @@ class Main(QMainWindow):
         self.device_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         self.device_table.setColumnWidth(1,175);self.device_table.setColumnWidth(2,155);self.device_table.setColumnWidth(3,100);self.device_table.setColumnWidth(4,110)
         self.device_table.setMinimumHeight(280);self.device_table.itemSelectionChanged.connect(self.show_device_details);device_layout.addWidget(self.device_table)
-        self.device_details=QTextEdit();self.device_details.setReadOnly(True);self.device_details.setPlaceholderText('Aygıt seçildiğinde bilgileri burada gösterilir.');self.device_details.setMaximumHeight(135);device_layout.addWidget(self.device_details)
+        self.device_details=QTextEdit();self.device_details.setReadOnly(True);self.device_details.setPlaceholderText(translate('Aygıt seçildiğinde bilgileri burada gösterilir.',self.language));self.device_details.setMaximumHeight(135);device_layout.addWidget(self.device_details)
         acts=hbox();acts.addWidget(button('Seçili aygıtı Catalog’da ara',self.open_selected_device_catalog));acts.addWidget(button('Üretici desteği',self.open_selected_device_support));acts.addStretch();device_layout.addLayout(acts)
         self.device_records=[];self.visible_device_records=[];self.devices_worker=None
 
@@ -2539,6 +2539,12 @@ class Main(QMainWindow):
                 widget.setToolTip(translate(original_tip,self.language))
         # Combo item labels and table headers are not QLabel descendants.
         for field in self.findChildren(QLineEdit):
+            original=field.property('rundows_tr_placeholder')
+            if original is None:
+                original=field.placeholderText()
+                field.setProperty('rundows_tr_placeholder',original)
+            field.setPlaceholderText(translate(original,self.language))
+        for field in self.findChildren(QTextEdit):
             original=field.property('rundows_tr_placeholder')
             if original is None:
                 original=field.placeholderText()
