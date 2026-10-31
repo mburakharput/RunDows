@@ -299,6 +299,8 @@ EN.update({
     "restore": "Restore", "upgrade": "Upgrade", "install": "Installation",
 })
 
+EN.update({"Kurulamayan paketler: ": "Failed packages: ", "Kurulamayan programlar · Resmî indirme sayfaları": "Failed installations · Official download pages", "Kurulamayan paketler için resmî indirme bağlantıları sunuldu. İndirme ve kurulum otomatik başlatılmaz.": "Official download links are available for failed packages. Downloads and installation will not start automatically."})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
