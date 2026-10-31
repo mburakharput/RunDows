@@ -17,3 +17,8 @@ def test_both_executables_receive_icon():
     assert '--icon $iconFile' in BUILD
     assert "SetupIconFile=..\\build\\rundows.ico" in SETUP
     assert 'pillow' in BUILD
+
+def test_installed_shortcuts_use_rundows_icon():
+    assert 'Source: "..\\build\\rundows.ico"; DestDir: "{app}"' in SETUP
+    assert 'Name: "{group}\\RunDows"; Filename: "{app}\\RunDows.exe"; IconFilename: "{app}\\rundows.ico"' in SETUP
+    assert 'Name: "{autodesktop}\\RunDows"; Filename: "{app}\\RunDows.exe"; IconFilename: "{app}\\rundows.ico"' in SETUP
