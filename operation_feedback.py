@@ -15,3 +15,19 @@ def safe_failure_detail(error, limit=300):
     """Show bounded, single-line diagnostics without leaking multi-line output."""
     value = re.sub(r"[\x00-\x1f\x7f]+", " ", str(error or "")).strip()
     return redact(value)[:limit] or "Unknown error"
+
+
+def installer_error_hint(exit_code, language="tr"):
+    """Conservative guidance for well-known Windows Installer exit codes."""
+    hints = {
+        1603: (
+            "Kurulum başarısız oldu. Uygulamayı kapatıp kurulum günlüğünü inceleyin; gerekirse yönetici iznini kontrol edin.",
+            "Installation failed. Close the application, review the install log and check administrator permissions if needed.",
+        ),
+        1618: (
+            "Başka bir Windows Installer işlemi sürüyor olabilir. Tamamlanmasını bekleyip yeniden deneyin.",
+            "Another Windows Installer operation may be running. Wait for it to finish and try again.",
+        ),
+    }
+    messages = hints.get(exit_code)
+    return messages[1 if language == "en" else 0] if messages else ""
