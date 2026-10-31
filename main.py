@@ -2519,6 +2519,7 @@ class Main(QMainWindow):
         self.language=language
         self.prefs.setValue('language',language)
         self.apply_language()
+        self.refresh_localized_views()
 
     def apply_language(self):
         # Keep the original Turkish text so switching languages is reversible.
@@ -2576,6 +2577,17 @@ class Main(QMainWindow):
             self.language_combo.blockSignals(True)
             self.language_combo.setCurrentIndex(1 if self.language=='en' else 0)
             self.language_combo.blockSignals(False)
+
+    def refresh_localized_views(self):
+        """Repaint cached results only; never trigger a system scan on language change."""
+        if hasattr(self,'history_table'):
+            self.refresh_history()
+        if hasattr(self,'device_table') and hasattr(self,'device_records'):
+            self.render_devices()
+            if self.device_table.currentRow() >= 0:
+                self.show_device_details()
+        if hasattr(self,'upgrades_table') and hasattr(self,'available_upgrades'):
+            self.render_upgrades()
 
     def translate_dialog(self,title,message,kind='information'):
         caption=translate(title,self.language)
