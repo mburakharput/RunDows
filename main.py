@@ -1093,12 +1093,26 @@ class Main(QMainWindow):
     def title(self,layout,name,desc):
         layout.addWidget(label(name,23,True));layout.addWidget(label(desc,11,muted=True))
 
-    def tile(self,name,desc,action=None,number=None,primary=False):
-        lay=vbox(8);head=hbox(9);ico=QLabel();ico.setPixmap(card_icon(name).pixmap(38,38));ico.setFixedSize(44,44);head.addWidget(ico);head.addWidget(label(name,12,True),1);lay.addLayout(head)
+    def tile(self,name,desc,action=None,number=None,primary=False,compact=False):
+        lay=vbox(5 if compact else 8)
+        head=hbox(7 if compact else 9)
+        ico=QLabel()
+        icon_size=30 if compact else 38
+        ico.setPixmap(card_icon(name).pixmap(icon_size,icon_size))
+        ico.setFixedSize(34 if compact else 44,34 if compact else 44)
+        head.addWidget(ico)
+        head.addWidget(label(name,11 if compact else 12,True),1)
+        lay.addLayout(head)
         if number is not None:lay.addWidget(label(number,25,True))
-        lay.addWidget(label(desc,10,muted=True))
-        if action:lay.addWidget(button('Aç  →',lambda: self.switch(action[0]) if isinstance(action,tuple) else action() if callable(action) else self.info(name),primary))
-        return panel(lay)
+        lay.addWidget(label(desc,9 if compact else 10,muted=True))
+        if action:
+            shortcut=button('Aç  →',lambda: self.switch(action[0]) if isinstance(action,tuple) else action() if callable(action) else self.info(name),primary)
+            if compact:shortcut.setFixedHeight(30)
+            lay.addWidget(shortcut)
+        card=panel(lay)
+        if compact:
+            card.setMaximumHeight(132)
+        return card
 
     def grid(self,layout,items,columns=2):
         grid=QGridLayout();grid.setSpacing(12)
@@ -1120,7 +1134,7 @@ class Main(QMainWindow):
             hero.addWidget(self.dashboard_last_refresh)
             l.addWidget(panel(hero))
             l.addWidget(label('Hızlı İşlemler',17,True))
-            self.grid(l,[self.tile('Program kur','Yazılımları seç ve kuyruğu hazırla',(1,)),self.tile('Güncellemeleri kontrol et','Yüklü sürümleri karşılaştır',(2,)),self.tile('Kurulum profili oluştur','Bilgisayar tercihlerini kaydet',(3,)),self.tile('Dosyaları yedekle','Klasör tercihlerini yönet',(4,)),self.tile('Sürücüleri kontrol et','Donanım sürücülerini incele',(5,)),self.tile('Kurulum asistanı','Yeni Windows kurulumunu planla',(7,))],3)
+            self.grid(l,[self.tile('Program kur','Yazılımları seç ve kuyruğu hazırla',(1,,compact=True)),self.tile('Güncellemeleri kontrol et','Yüklü sürümleri karşılaştır',(2,,compact=True)),self.tile('Kurulum profili oluştur','Bilgisayar tercihlerini kaydet',(3,,compact=True)),self.tile('Dosyaları yedekle','Klasör tercihlerini yönet',(4,,compact=True)),self.tile('Sürücüleri kontrol et','Donanım sürücülerini incele',(5,,compact=True)),self.tile('Kurulum asistanı','Yeni Windows kurulumunu planla',(7,),compact=True)],3)
             opbox=vbox(6)
             operation_head=hbox(6)
             operation_head.addWidget(label('İşlem Merkezi · Son işlemler',13,True))
