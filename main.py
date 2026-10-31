@@ -2104,9 +2104,9 @@ class Main(QMainWindow):
 
     def run_driver_inline(self, heading, operation, args, on_success):
         if getattr(self,'_driver_inline_busy',False):
-            self.driver_packages_summary.setText('Bir sürücü işlemi hâlâ devam ediyor.');return
+            self.driver_packages_summary.setText(translate('Bir sürücü işlemi hâlâ devam ediyor.',self.language));return
         self._driver_inline_busy=True
-        self.driver_packages_summary.setText(heading+' devam ediyor…')
+        self.driver_packages_summary.setText(translate(heading,self.language)+translate(' devam ediyor…',self.language))
         worker=TaskWorker(operation,*args)
         self._driver_inline_task=self.retain_worker(worker)
         outcome={'succeeded':False,'result':None}
@@ -2114,9 +2114,9 @@ class Main(QMainWindow):
             outcome['succeeded']=True
             outcome['result']=result
             save_event('drivers','Tamamlandı',heading)
-            self.driver_packages_summary.setText(heading+' tamamlandı.')
+            self.driver_packages_summary.setText(translate(heading,self.language)+translate(' tamamlandı.',self.language))
         def failed(message):
-            self.driver_packages_summary.setText(heading+' başarısız: '+message[:240])
+            self.driver_packages_summary.setText(translate(heading,self.language)+translate(' başarısız: ',self.language)+safe_failure_detail(message,240))
         def finished():
             self._driver_inline_busy=False
             self._driver_inline_task=None
@@ -2142,7 +2142,7 @@ class Main(QMainWindow):
             self.refresh_dashboard()
             save_event('devices','Tarandı',f'{len(items)} aygıt incelendi.')
         def failed(message):
-            self.device_summary.setText('Aygıt taraması başarısız: '+message[:250])
+            self.device_summary.setText(translate('Aygıt taraması başarısız: ',self.language)+safe_failure_detail(message,250))
             QMessageBox.warning(self,'Donanım taraması başarısız',message)
         def finished():
             self._devices_scan_busy=False
@@ -2211,7 +2211,7 @@ class Main(QMainWindow):
     def inspect_drivers(self):
         self.show_driver_section(1)
         if getattr(self,'_driver_inline_busy',False):
-            self.driver_packages_summary.setText('Bir sürücü işlemi hâlâ devam ediyor.')
+            self.driver_packages_summary.setText(translate('Bir sürücü işlemi hâlâ devam ediyor.',self.language))
             return
         self.driver_packages_table.setRowCount(0)
         self.driver_packages_output.clear()
@@ -2222,15 +2222,13 @@ class Main(QMainWindow):
             for index, entry in enumerate(entries):
                 for col, key in enumerate(('published','original','provider','class','date','version')):
                     self.driver_packages_table.setItem(index,col,QTableWidgetItem(entry.get(key,'—')))
-            self.driver_packages_summary.setText(
-                f'{len(entries)} sürücü paketi listelendi.' if entries else
-                'PnPUtil çıktı verdi fakat paket tablosu ayrıştırılamadı; ham çıktıyı inceleyebilirsin.')
+            self.driver_packages_summary.setText(translate(f'{len(entries)} sürücü paketi listelendi.',self.language) if entries else translate('PnPUtil çıktı verdi fakat paket tablosu ayrıştırılamadı; ham çıktıyı inceleyebilirsin.',self.language))
         self.run_driver_inline('Sürücü paketleri taraması',driver_inventory,(),display)
 
     def backup_drivers(self):
         self.show_driver_section(1)
         if getattr(self,'_driver_inline_busy',False):
-            self.driver_packages_summary.setText('Bir sürücü işlemi hâlâ devam ediyor.')
+            self.driver_packages_summary.setText(translate('Bir sürücü işlemi hâlâ devam ediyor.',self.language))
             return
         dest=QFileDialog.getExistingDirectory(self,'Sürücü yedek klasörü',str(Path.home()))
         if not dest:return
