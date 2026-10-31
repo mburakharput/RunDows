@@ -35,7 +35,7 @@ def test_chunked_body_limit_rejected(monkeypatch,tmp_path):
                         lambda *args,**kwargs:Response(b"abcdefghijk"))
     with pytest.raises(UnsafeUpdate,match="allowed size"):
         self_update._download("https://github.com/file",tmp_path/"setup.exe",10)
-    assert (tmp_path/"setup.exe").stat().st_size<=10
+    assert not (tmp_path/"setup.exe").exists()
 
 def test_valid_stream_download(monkeypatch,tmp_path):
     monkeypatch.setattr(self_update.urllib.request,"urlopen",
