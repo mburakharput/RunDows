@@ -43,7 +43,11 @@ if (-not $SkipTests) {
 if ($LASTEXITCODE -ne 0) { throw 'RunDows Windows simgesi olusturulamadi.' }
 $iconFile = Join-Path $PSScriptRoot 'build\rundows.ico'
 if (-not (Test-Path -LiteralPath $iconFile -PathType Leaf)) { throw 'Windows ICO dosyasi bulunamadi.' }
-& $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --icon $iconFile --add-data 'assets;assets' --collect-all nacl main.py
+& $exe build_version_info.py
+if ($LASTEXITCODE -ne 0) { throw 'Windows surum ve yayinci bilgileri olusturulamadi.' }
+$versionFile = Join-Path $PSScriptRoot 'build\version_info.txt'
+if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) { throw 'Windows surum bilgisi dosyasi eksik.' }
+& $exe -m PyInstaller --noconfirm --clean --windowed --onedir --name RunDows --icon $iconFile --version-file $versionFile --add-data 'assets;assets' --collect-all nacl main.py
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller derlemesi basarisiz.' }
 $builtExe = Join-Path $PSScriptRoot 'dist\RunDows\RunDows.exe'
 $builtAssets = Join-Path $PSScriptRoot 'dist\RunDows\_internal\assets'
