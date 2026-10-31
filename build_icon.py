@@ -30,7 +30,7 @@ def main():
         with Image.open(image_path) as im:
             icon_images.append(im.convert('RGBA').copy())
         image_path.unlink()
-    icon_images[-1].save(OUTPUT,format='ICO',sizes=[(size,size) for size in (16,24,32,48,64,128,256)],append_images=icon_images[:-1])
+    icon_images[-1].save(OUTPUT,format='ICO',sizes=[(size,size) for size in (16,24,32,48,64,128,256)])
     if not OUTPUT.is_file() or OUTPUT.stat().st_size<1024:
         raise RuntimeError('Windows ICO dosyasi olusturulamadi')
     print('WINDOWS ICON:', OUTPUT)
