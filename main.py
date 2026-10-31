@@ -1,6 +1,7 @@
 """RunDows 0.9.31 — Windows installation and management center."""
 import json
 from i18n import translate
+from operation_feedback import operation_result, safe_failure_detail
 from device_presentation import format_device_details
 import csv
 import zipfile
@@ -1525,7 +1526,7 @@ class Main(QMainWindow):
         clear_owned_downloads(USER_DIR / 'temp-downloads')
         self.install_progress.setValue(min(self.install_progress.maximum(),success+failure))
         aborted=bool(self.installer_worker and self.installer_worker.abort)
-        self.install_label.setText(f'{"Durduruldu" if aborted else "Tamamlandı"}: {success} başarılı, {failure} başarısız')
+        self.install_label.setText(operation_result(success,failure,aborted,self.language))
         self.install_log.append(f'\nSONUÇ: {success} başarılı, {failure} başarısız')
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
@@ -1769,7 +1770,7 @@ class Main(QMainWindow):
         clear_owned_downloads(USER_DIR / 'temp-downloads')
         self.upgrade_cancel_btn.setEnabled(False)
         if not aborted and not failed:self.upgrade_progress.setValue(100)
-        self.upgrade_label.setText(f'{"Durduruldu" if aborted else "Tamamlandı"}: {ok} başarılı, {failed} başarısız')
+        self.upgrade_label.setText(operation_result(ok,failed,aborted,self.language))
         self.upgrade_log.append(f'\nSONUÇ: {ok} başarılı, {failed} başarısız')
         self.upgrade_stage_label.setText('Durduruldu' if aborted else ('Tamamlandı' if not failed else 'Bazı paketler başarısız'))
         USER_DIR.mkdir(parents=True,exist_ok=True)
@@ -2603,7 +2604,7 @@ class Main(QMainWindow):
     def on_self_update_found(self,update,error):
         if error:
             self.statusBar().showMessage('RunDows güncelleme kontrolü başarısız.',8000)
-            QMessageBox.warning(self,'Güncelleme kontrolü başarısız',error)
+            QMessageBox.warning(self,translate('Güncelleme kontrolü başarısız',self.language),safe_failure_detail(error))
             return
         if update is None:
             self.statusBar().showMessage('RunDows güncel.',7000)
@@ -2625,7 +2626,7 @@ class Main(QMainWindow):
     def on_self_update_result(self,result,error):
         if error:
             self.statusBar().showMessage('RunDows güncelleme doğrulaması başarısız.',8000)
-            QMessageBox.warning(self,'Güncelleme engellendi','Kurulum engellendi: '+error)
+            QMessageBox.warning(self,translate('Güncelleme engellendi',self.language),translate('Kurulum engellendi: ',self.language)+safe_failure_detail(error))
             return
         if result is None:
             QMessageBox.warning(self,'RunDows','İndirilen güncelleme bulunamadı.')
@@ -2650,7 +2651,7 @@ class Main(QMainWindow):
             os.startfile(str(installer))
         except Exception as exc:
             shutil.rmtree(installer.parent,ignore_errors=True)
-            QMessageBox.warning(self,'Güncelleme engellendi','Kurulum başlatılamadı: '+str(exc))
+            QMessageBox.warning(self,translate('Güncelleme engellendi',self.language),translate('Kurulum başlatılamadı: ',self.language)+safe_failure_detail(exc))
             return
         # Exit only after Windows accepts the installer launch; otherwise keep the app usable.
         QApplication.instance().quit()
