@@ -1400,7 +1400,7 @@ class Main(QMainWindow):
 
     def scan_updates(self):
         if sys.platform!='win32':QMessageBox.warning(self,'Windows gerekli','Winget taraması yalnızca Windows üzerinde çalışır.');return
-        if getattr(self,'_upgrade_scan_busy',False) or (self.upgrade_worker and self.upgrade_worker.isRunning()):return
+        if getattr(self,'_upgrade_scan_busy',False) or getattr(self,'_upgrade_busy',False):return
         self._upgrade_scan_busy=True
         self.upgrade_status.setText('Güncellemeler taranıyor…')
         self.set_upgrade_busy(True)
@@ -1507,7 +1507,15 @@ class Main(QMainWindow):
         self.upgrade_worker.progress.connect(self.on_upgrade_progress)
         self.upgrade_worker.failures.connect(self.record_upgrade_failures)
         self.upgrade_worker.completed.connect(self.upgrade_finished)
-        self.set_upgrade_busy(True);self.upgrade_worker.start()
+        worker=self.upgrade_worker
+        def finished():
+            self._upgrade_busy=False
+            self.upgrade_worker=None
+            worker.deleteLater()
+            self.scan_updates()
+        worker.finished.connect(finished)
+        self._upgrade_busy=True
+        self.set_upgrade_busy(True);worker.start()
 
     def record_upgrade_failures(self,package_ids):
         self.last_failed_upgrades=list(dict.fromkeys(package_ids))
@@ -1565,8 +1573,7 @@ class Main(QMainWindow):
         self.set_upgrade_busy(False)
         self.retry_failed_btn.setEnabled(bool(getattr(self,'last_failed_upgrades',[])))
         self.refresh_dashboard()
-        self.upgrade_status.setText('Güncelleme tamamlandı; güncelleme listesi yeniden taranıyor…')
-        self.scan_updates()
+        self.upgrade_status.setText('Güncelleme tamamlandı; işlem sonlanınca liste yeniden taranacak…')
 
     def placeholder_table(self,cols):
         w=QTableWidget(0,len(cols));w.setHorizontalHeaderLabels(cols);w.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);w.setMinimumHeight(310);return w
