@@ -35,7 +35,7 @@ def verify_installer(installer, manifest_file, signature_file, expected_tag=None
             raise UnsafeUpdate("Unsupported manifest schema")
         version = manifest.get("version")
         if not isinstance(version, str) or not version or not all(
-            part.isdecimal() for part in version.split(".")
+            part.isascii() and part.isdigit() for part in version.split(".")
         ) or len(version.split(".")) not in (3, 4):
             raise UnsafeUpdate("Invalid release version")
         if (manifest.get("app") != APP or
