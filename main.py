@@ -1101,17 +1101,24 @@ class Main(QMainWindow):
         ico.setPixmap(card_icon(name).pixmap(icon_size,icon_size))
         ico.setFixedSize(34 if compact else 44,34 if compact else 44)
         head.addWidget(ico)
-        head.addWidget(label(name,11 if compact else 12,True),1)
+        if compact and action:
+            title_button=QPushButton(name)
+            title_button.setFlat(True)
+            title_button.setCursor(Qt.CursorShape.PointingHandCursor)
+            title_button.setStyleSheet('text-align:left; border:none; background:transparent; padding:0; font-weight:600;')
+            title_button.clicked.connect(lambda _checked=False: self.switch(action[0]) if isinstance(action,tuple) else action() if callable(action) else self.info(name))
+            head.addWidget(title_button,1)
+        else:
+            head.addWidget(label(name,11 if compact else 12,True),1)
         lay.addLayout(head)
         if number is not None:lay.addWidget(label(number,25,True))
         lay.addWidget(label(desc,9 if compact else 10,muted=True))
-        if action:
+        if action and not compact:
             shortcut=button('Aç  →',lambda: self.switch(action[0]) if isinstance(action,tuple) else action() if callable(action) else self.info(name),primary)
-            if compact:shortcut.setFixedHeight(30)
             lay.addWidget(shortcut)
         card=panel(lay)
         if compact:
-            card.setMaximumHeight(132)
+            card.setMaximumHeight(100)
         return card
 
     def grid(self,layout,items,columns=2):
