@@ -1,7 +1,7 @@
 """RunDows 0.9.31 — Windows installation and management center."""
 import json
 from i18n import translate
-from system_details import detailed_system_report, formatted_system_report
+from system_details import detailed_system_report, formatted_system_report, home_system_summary
 from operation_feedback import operation_result, safe_failure_detail, installer_error_hint
 from operation_center import OperationCenter, redact, state_label
 from operation_queue import OperationQueue
@@ -1247,13 +1247,16 @@ class Main(QMainWindow):
         try:
             values,events=self.dashboard_snapshot()
             report=system_report()
+            if not hasattr(self,'_home_system_summary'):
+                self._home_system_summary=home_system_summary()
+            home_summary=self._home_system_summary
             if hasattr(self,'dashboard_detail_cards'):
                 detail_values={
-                    'windows_version':str(report.get('system','—'))+' '+str(report.get('release','')),
+                    'windows_version':home_summary.get('windows') or str(report.get('system','—'))+' '+str(report.get('release','')),
                     'processor':str(report.get('processor') or platform.processor() or 'Bilgi alınamadı'),
                     'architecture':str(report.get('machine','—')),
                     'memory':self.dashboard_memory_text(),
-                    'disk_detail':values.get('disk','—'),
+                    'disk_detail':home_summary.get('storage','Bilgi alınamadı')+' · '+values.get('disk','—'),
                     'winget_detail':values.get('winget','—'),
                 }
                 for key,widget in self.dashboard_detail_cards.items():
