@@ -53,3 +53,15 @@ def test_cancelled_or_failed_work_does_not_fake_full_progress():
 def test_uninstall_launch_is_not_reported_as_confirmed_success():
     assert "state='launched'" in body("uninstall_selected_installed")
     assert "self.operation_finish(" not in body("uninstall_selected_installed")
+
+def test_active_and_queued_items_precede_completed_rows():
+    code=body("refresh_operations")
+    assert "item.state not in ('running', 'cancelling')" in code
+    assert "item.state != 'queued'" in code
+    assert "table.setRowCount(len(ordered))" in code
+
+def test_cancel_state_updated_before_final_worker_result():
+    assert "state='cancelling'" in body("cancel_install")
+    assert "state='cancelling'" in body("cancel_upgrade")
+    assert "self.operation_finish(" in body("install_finished")
+    assert "self.operation_finish(" in body("upgrade_finished")
