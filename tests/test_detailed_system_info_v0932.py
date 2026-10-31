@@ -16,7 +16,7 @@ def test_detailed_view_wired_into_existing_tools():
         "button('Bilgileri kopyala',self.copy_system_details)",
         "button('Ayrıntılı JSON raporu kaydet',self.export_system_details)",
         "button('Tüm sistem ayrıntılarını aç  →',lambda:self.switch(6))",
-        "button('Temel raporu önizle',self.preview_report)",
+        "button('Sistem raporunu önizle',self.preview_report)",
     ):
         assert snippet in SOURCE
 
