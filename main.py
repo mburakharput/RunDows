@@ -878,11 +878,20 @@ class Main(QMainWindow):
         self.operation_center.update(operation_id,state=state,stage=operation_result(success,failed,cancelled,self.language),percent=progress)
         self.refresh_operations()
 
+    def remember_operation_selection(self):
+        row=self.operation_table.currentRow()
+        cell=self.operation_table.item(row,0) if row>=0 else None
+        if cell is not None:
+            self._operation_selected_id=cell.data(Qt.ItemDataRole.UserRole)
+        self.refresh_operation_details()
+
     def refresh_operations(self):
         if not hasattr(self,'operation_table'):return
         table=self.operation_table
+        old_id=getattr(self,'_operation_selected_id',None)
         selected=table.currentRow()
-        old_id=table.item(selected,0).data(Qt.ItemDataRole.UserRole) if selected>=0 and table.item(selected,0) else None
+        if old_id is None and selected>=0 and table.item(selected,0):
+            old_id=table.item(selected,0).data(Qt.ItemDataRole.UserRole)
         ordered=sorted(self.operation_center.items,key=lambda item:(item.state not in ('running','cancelling'),item.state!='queued',-item.id))
         filter_index=self.operation_status_filter.currentIndex() if hasattr(self,'operation_status_filter') else 0
         groups={
@@ -894,6 +903,7 @@ class Main(QMainWindow):
         }
         if filter_index in groups:
             ordered=[item for item in ordered if item.state in groups[filter_index]]
+        prior_signals=table.blockSignals(True)
         table.setRowCount(len(ordered))
         for row,item in enumerate(ordered):
             progress_text = '—' if item.state == 'queued' else str(item.percent) + '%'
@@ -912,6 +922,7 @@ class Main(QMainWindow):
                         cell.setFont(font)
                 table.setItem(row,col,cell)
             if old_id==item.id:table.setCurrentCell(row,0)
+        table.blockSignals(prior_signals)
         self.refresh_operation_details()
 
     def refresh_operation_details(self):
@@ -1093,7 +1104,7 @@ class Main(QMainWindow):
             self.operation_detail_text.setVisible(False)
             opbox.addWidget(self.operation_detail_text)
             self.operation_detail_toggle.toggled.connect(self.operation_detail_text.setVisible)
-            self.operation_table.itemSelectionChanged.connect(self.refresh_operation_details)
+            self.operation_table.itemSelectionChanged.connect(self.remember_operation_selection)
             actions=hbox()
             actions.addWidget(button('Kaydı kopyala',self.copy_operation_details))
             actions.addWidget(button('Kaydı dışa aktar',self.export_operation_details))
