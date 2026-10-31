@@ -1,7 +1,7 @@
 """RunDows 0.9.31 — Windows installation and management center."""
 import json
 from i18n import translate
-from system_details import detailed_system_report, formatted_system_report, home_system_summary
+from system_details import detailed_system_report, formatted_system_report, home_system_summary, home_drive_summary, cpu_model_summary
 from operation_feedback import operation_result, safe_failure_detail, installer_error_hint
 from operation_center import OperationCenter, redact, state_label
 from operation_queue import OperationQueue
@@ -1199,6 +1199,7 @@ class Main(QMainWindow):
                 symbol.setFixedSize(26,26);header.addWidget(symbol)
                 header.addWidget(label(heading,11,True),1);content.addLayout(header)
                 value=label('Kontrol ediliyor…',10,muted=True);value.setWordWrap(True)
+                if key=='disk_detail':value.setMinimumHeight(38)
                 content.addWidget(value);self.dashboard_detail_cards[key]=value
                 detail_grid.addWidget(panel(content),j//3,j%3)
             l.addLayout(detail_grid)
@@ -1253,10 +1254,10 @@ class Main(QMainWindow):
             if hasattr(self,'dashboard_detail_cards'):
                 detail_values={
                     'windows_version':home_summary.get('windows') or str(report.get('system','—'))+' '+str(report.get('release','')),
-                    'processor':str(report.get('processor') or platform.processor() or 'Bilgi alınamadı'),
+                    'processor':cpu_model_summary(report.get('processor') or platform.processor()),
                     'architecture':str(report.get('machine','—')),
                     'memory':self.dashboard_memory_text(),
-                    'disk_detail':home_summary.get('storage','Bilgi alınamadı')+' · '+values.get('disk','—'),
+                    'disk_detail':home_drive_summary(),
                     'winget_detail':values.get('winget','—'),
                 }
                 for key,widget in self.dashboard_detail_cards.items():
