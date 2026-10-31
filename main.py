@@ -856,7 +856,8 @@ class Main(QMainWindow):
 
     def operation_finish(self,operation_id,success,failed=0,cancelled=False):
         state='cancelled' if cancelled else ('failed' if failed else 'success')
-        self.operation_center.update(operation_id,state=state,stage=operation_result(success,failed,cancelled,self.language),percent=100)
+        progress=100 if state=='success' else None
+        self.operation_center.update(operation_id,state=state,stage=operation_result(success,failed,cancelled,self.language),percent=progress)
         self.refresh_operations()
 
     def refresh_operations(self):
