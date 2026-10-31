@@ -10,6 +10,7 @@ class OperationQueue:
     def __init__(self):
         self.pending = deque()
         self.active_id = None
+        self._draining = False
 
     def submit(self, operation_id, start):
         if operation_id == self.active_id or any(task_id == operation_id for task_id, _ in self.pending):
@@ -32,10 +33,21 @@ class OperationQueue:
         if operation_id != self.active_id:
             return False
         self.active_id = None
-        if self.pending:
-            task_id, start = self.pending.popleft()
-            self.active_id = task_id
-            start()
+        if self._draining:
+            return True
+        self._draining = True
+        try:
+            while self.active_id is None and self.pending:
+                task_id, start = self.pending.popleft()
+                self.active_id = task_id
+                try:
+                    start()
+                except Exception:
+                    # Keep the queue usable if an unexpected callback raises.
+                    self.active_id = None
+                    raise
+        finally:
+            self._draining = False
         return True
 
     def busy(self):
