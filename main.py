@@ -1606,9 +1606,10 @@ class Main(QMainWindow):
 
     def install_finished(self,success,failure):
         self.install_cancel_btn.setEnabled(False)
-        clear_owned_downloads(USER_DIR / 'temp-downloads')
-        self.install_progress.setValue(min(self.install_progress.maximum(),success+failure))
         aborted=bool(self.installer_worker and self.installer_worker.abort)
+        if failure==0 and not aborted:
+            clear_owned_downloads(USER_DIR / 'temp-downloads')
+        self.install_progress.setValue(min(self.install_progress.maximum(),success+failure))
         self.install_label.setText(operation_result(success,failure,aborted,self.language))
         self.install_log.append('\n'+translate('SONUÇ: ',self.language)+operation_result(success,failure,aborted,self.language))
         self.operation_finish(self._install_operation_id,success,failure,aborted)
@@ -1863,7 +1864,8 @@ class Main(QMainWindow):
             self.refresh_operations()
 
     def upgrade_finished(self,ok,failed,aborted):
-        clear_owned_downloads(USER_DIR / 'temp-downloads')
+        if failed==0 and not aborted:
+            clear_owned_downloads(USER_DIR / 'temp-downloads')
         self.upgrade_cancel_btn.setEnabled(False)
         if not aborted and not failed:self.upgrade_progress.setValue(100)
         self.upgrade_label.setText(operation_result(ok,failed,aborted,self.language))
