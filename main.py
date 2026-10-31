@@ -924,9 +924,24 @@ class Main(QMainWindow):
                 metrics.addWidget(panel(inner),j//4,j%4)
             l.addLayout(metrics)
             l.addWidget(label('Sistem Bilgileri',17,True))
-            self.dashboard_details=QTextEdit();self.dashboard_details.setReadOnly(True)
-            self.dashboard_details.setMinimumHeight(135);self.dashboard_details.setMaximumHeight(190)
-            l.addWidget(self.dashboard_details)
+            detail_grid=QGridLayout();detail_grid.setSpacing(9)
+            self.dashboard_detail_cards={}
+            for j,(key,heading,icon_name) in enumerate([
+                ('windows_version','Windows sürümü','Sistem durumu'),
+                ('processor','İşlemci','Donanım'),
+                ('architecture','Mimari','Sistem durumu'),
+                ('memory','Bellek','Sistem durumu'),
+                ('disk_detail','Disk','Son yedek'),
+                ('winget_detail','Winget','Güncelleme bekleyen'),
+            ]):
+                content=vbox(5);content.setContentsMargins(12,10,12,10)
+                header=hbox(7);symbol=QLabel();symbol.setPixmap(card_icon(icon_name).pixmap(23,23))
+                symbol.setFixedSize(26,26);header.addWidget(symbol)
+                header.addWidget(label(heading,11,True),1);content.addLayout(header)
+                value=label('Kontrol ediliyor…',10,muted=True);value.setWordWrap(True)
+                content.addWidget(value);self.dashboard_detail_cards[key]=value
+                detail_grid.addWidget(panel(content),j//3,j%3)
+            l.addLayout(detail_grid)
             l.addWidget(label('Bilgiler yalnızca görüntülenir; donanım ayarları değiştirilmez.',10,muted=True))
             l.addWidget(label('Hızlı İşlemler',17,True))
             self.grid(l,[self.tile('Program kur','Yazılımları seç ve kuyruğu hazırla',(1,)),self.tile('Güncellemeleri kontrol et','Yüklü sürümleri karşılaştır',(2,)),self.tile('Kurulum profili oluştur','Bilgisayar tercihlerini kaydet',(3,)),self.tile('Dosyaları yedekle','Klasör tercihlerini yönet',(4,)),self.tile('Sürücüleri kontrol et','Donanım sürücülerini incele',(5,)),self.tile('Kurulum asistanı','Yeni Windows kurulumunu planla',(7,))],3)
@@ -978,9 +993,18 @@ class Main(QMainWindow):
         try:
             values,events=self.dashboard_snapshot()
             report=system_report()
-            if hasattr(self,'dashboard_details'):
-                detail_rows=[('İşletim sistemi',str(report.get('system','—'))+' '+str(report.get('release',''))),('Windows sürüm bilgisi',str(report.get('version','—'))),('İşlemci',str(report.get('processor') or platform.processor() or 'Bilgi alınamadı')),('Mimari',str(report.get('machine','—'))),('Bellek',self.dashboard_memory_text()),('Disk kullanımı',values.get('disk','—')),('Winget',values.get('winget','—'))]
-                self.dashboard_details.setPlainText('\n'.join(f'{key}: {value}' for key,value in detail_rows))
+            if hasattr(self,'dashboard_detail_cards'):
+                detail_values={
+                    'windows_version':str(report.get('system','—'))+' '+str(report.get('release','')),
+                    'processor':str(report.get('processor') or platform.processor() or 'Bilgi alınamadı'),
+                    'architecture':str(report.get('machine','—')),
+                    'memory':self.dashboard_memory_text(),
+                    'disk_detail':values.get('disk','—'),
+                    'winget_detail':values.get('winget','—'),
+                }
+                for key,widget in self.dashboard_detail_cards.items():
+                    widget.setText(detail_values.get(key,'—'))
+                    widget.setToolTip(detail_values.get(key,'—'))
             for key,widget in self.dashboard_metrics.items(): widget.setText(values.get(key,'—'))
             table=self.dashboard_recent;table.setRowCount(0)
             for event in events:
