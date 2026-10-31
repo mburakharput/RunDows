@@ -11,6 +11,8 @@ AppPublisherURL=https://github.com/mburakharput
 VersionInfoCompany=mburakharput
 VersionInfoDescription=RunDows Windows Kurulum Paketi
 VersionInfoProductName=RunDows
+VersionInfoVersion={#AppVersion}
+VersionInfoCopyright=© mburakharput
 AppVerName=RunDows {#AppVersion}
 DefaultDirName={localappdata}\Programs\RunDows
 DefaultGroupName=RunDows
@@ -25,7 +27,11 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 SetupIconFile=..\build\rundows.ico
+WizardImageFile=compiler:WizModernImage-IS.bmp
 UninstallDisplayIcon={app}\RunDows.exe
+[Languages]
+Name: "turkish"; MessagesFile: "compiler:Languages\\Turkish.isl"
+
 [Files]
 Source: "..\dist\RunDows\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Icons]
