@@ -61,7 +61,11 @@ class OperationCenter:
         item = self.get(operation_id)
         if item is None:
             return False
-        item.logs.append(redact(message))
+        safe = redact(message)
+        item.logs.append(safe)
+        match = re.search(r"(?i)(?:\\b(?:exit\\s*code|code|kod)\\s*[:= ]\\s*)(-?\\d+)\\b", safe)
+        if match:
+            item.exit_code = int(match.group(1))
         if len(item.logs) > self.max_log_lines:
             del item.logs[:-self.max_log_lines]
         return True
