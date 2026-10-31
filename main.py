@@ -902,7 +902,14 @@ class Main(QMainWindow):
                 summary=f"Devam eden: {running}  ·  Sırada: {counts['queued']}  ·  Başarılı: {counts['success']}  ·  Başarısız: {counts['failed']}  ·  İptal: {counts['cancelled']}  ·  Başlatıldı: {counts['launched']}"
             if not self.operation_center.items:
                 summary='Henüz işlem yapılmadı.' if self.language!='en' else 'No operations yet.'
+            else:
+                active=next((item for item in reversed(self.operation_center.items)
+                             if item.state in ('running','cancelling')),None)
+                if active is not None:
+                    progress=f" · {active.percent}%" if active.percent is not None else ''
+                    summary=f"{active.name} · {active.stage}{progress}  |  {summary}"
             self.operation_summary.setText(summary)
+            self.operation_summary.setToolTip(summary)
         old_id=getattr(self,'_operation_selected_id',None)
         selected=table.currentRow()
         if old_id is None and selected>=0 and table.item(selected,0):
@@ -1237,13 +1244,6 @@ class Main(QMainWindow):
             installed=getattr(self,'installed_inventory',[])
             upgrades=getattr(self,'available_upgrades',[])
             devices=getattr(self,'device_records',[])
-            status={
-                'installed': f'{len(installed)} kayıt' if getattr(self,'_inventory_scanned_once',False) else 'Henüz taranmadı',
-                'updates': f'{len(upgrades)} güncelleme' if getattr(self,'upgrades_scanned_once',False) else 'Henüz taranmadı',
-                'drivers': f'{len(devices)} aygıt' if getattr(self,'_devices_scanned_once',False) else 'Henüz taranmadı',
-                'activity': (str(events[0].get('status') or events[0].get('type') or 'Kayıt var')[:55] if events else 'Henüz kayıt yok'),
-            }
-
             table=self.dashboard_recent;table.setRowCount(0)
             for event in events:
                 row=table.rowCount();table.insertRow(row)
