@@ -1140,6 +1140,7 @@ class Main(QMainWindow):
         if sys.platform!='win32':
             QMessageBox.information(self,'Windows gerekli','Program envanteri yalnızca Windows üzerinde taranabilir.');return
         self.catalog_scan_busy=True
+        self.refresh_installed_button.setEnabled(False)
         self.installed_note.setText('Yüklü programlar arka planda taranıyor…')
         worker=FullInventoryWorker()
         self.catalog_scan_worker=worker
@@ -1147,6 +1148,7 @@ class Main(QMainWindow):
         def finished():
             self.catalog_scan_busy=False
             self.catalog_scan_worker=None
+            self.refresh_installed_button.setEnabled(True)
             worker.deleteLater()
         worker.finished.connect(finished)
         worker.start()
