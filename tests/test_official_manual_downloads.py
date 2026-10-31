@@ -25,7 +25,9 @@ def test_manual_download_entries_not_added_to_winget_selection():
     assert 'len(other_rows)+len(official_rows)' in source
     assert "self.catalog.setItem(index,0,QTableWidgetItem('—'))" in source
 
-def test_manual_pages_include_general_useful_software():
-    assert len(items)>=20
-    names={name for name,_,_,_ in items}
-    assert {'LibreOffice','VLC media player','Bitwarden','Everything','ShareX','OBS Studio'}.issubset(names)
+def test_manual_links_do_not_duplicate_curated_winget_programs():
+    catalog_node=next(n for n in TREE.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='CATALOG' for t in n.targets))
+    catalog=ast.literal_eval(catalog_node.value)
+    assert not ({row[0].casefold() for row in items} & {row[0].casefold() for row in catalog})
+    source=SOURCE.split('    def refresh_catalog(self',1)[1].split('    def update_install_selection_state(self)',1)[0]
+    assert "entry[0].casefold() not in {p[0].casefold() for p in CATALOG}" in source
