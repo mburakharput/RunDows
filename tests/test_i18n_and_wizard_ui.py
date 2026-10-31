@@ -44,3 +44,19 @@ def test_language_switch_updates_comboboxes_and_tables():
     assert 'self.findChildren(QTableWidget)' in body
     assert 'combo.setItemText(' in body
     assert 'item.setText(translate(original, self.language))' in body
+
+def test_runtime_translation_handles_changed_labels_and_input_hints():
+    body=method('apply_language')
+    assert "rundows_last_translation" in body
+    assert "rundows_tr_placeholder" in body
+    assert "rundows_tr_tooltip" in body
+    assert "current != displayed" in body
+
+def test_other_module_translations_are_present():
+    from importlib.util import spec_from_file_location, module_from_spec
+    spec=spec_from_file_location("rundows_i18n",ROOT/"i18n.py")
+    module=module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.translate("Donanımı tara / yenile","en")=="Scan / refresh hardware"
+    assert module.translate("Klasör yedeği oluştur","en")=="Back up folder"
+    assert module.translate("Sistem özeti henüz yenilenmedi.","en")!="Sistem özeti henüz yenilenmedi."
