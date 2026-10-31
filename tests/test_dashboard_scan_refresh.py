@@ -9,12 +9,12 @@ def method(name):
     node=next(n for n in ast.walk(TREE) if isinstance(n,ast.FunctionDef) and n.name==name)
     return ast.get_source_segment(SRC,node)
 
-def test_dashboard_distinguishes_unscanned_from_empty_inventory():
+def test_home_refresh_no_longer_depends_on_removed_status_cards():
     body=method('refresh_dashboard')
-    assert "getattr(self,'_inventory_scanned_once',False)" in body
-    assert "getattr(self,'_devices_scanned_once',False)" in body
-    assert "f'{len(installed)} kayıt'" in body
-    assert "f'{len(devices)} aygıt'" in body
+    assert "if not hasattr(self,'dashboard_recent'):return" in body
+    assert 'values,events=self.dashboard_snapshot()' in body
+    assert 'self.dashboard_metrics' not in body
+    assert 'self.dashboard_detail_cards' in body
 
 def test_completed_inventory_scan_updates_home():
     body=method('catalog_installed_finished')
