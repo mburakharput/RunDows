@@ -2654,6 +2654,32 @@ class Main(QMainWindow):
             return
         # Exit only after Windows accepts the installer launch; otherwise keep the app usable.
         QApplication.instance().quit()
+    def closeEvent(self,event):
+        # Never destroy a QThread while Windows/winget/backup work is still active.
+        # Do not forcibly terminate a subprocess, installer, or driver operation.
+        active=[]
+        for name in ('_active_task','_driver_inline_task','backup_inspection_worker',
+                     'installer_worker','scan_worker','upgrade_worker','catalog_scan_worker',
+                     'remote_search_worker','dynamic_logo_worker','icon_worker',
+                     'inventory_worker','devices_worker','self_update_worker'):
+            worker=getattr(self,name,None)
+            if isinstance(worker,QThread):
+                try:
+                    if worker.isRunning():active.append(name)
+                except RuntimeError:
+                    continue  # Qt object already released
+        for worker in self.findChildren(QThread):
+            try:
+                if worker.isRunning() and worker not in active:active.append(worker)
+            except RuntimeError:
+                continue
+        if active:
+            event.ignore()
+            QMessageBox.information(self,translate('İşlem devam ediyor',self.language),
+                translate('Devam eden işlemler bitmeden RunDows kapatılamaz. İşlem tamamlanınca tekrar deneyin.',self.language))
+            return
+        super().closeEvent(event)
+
     def open_data_dir(self):
         USER_DIR.mkdir(parents=True,exist_ok=True)
         if sys.platform!='win32':
