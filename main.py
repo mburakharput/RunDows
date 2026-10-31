@@ -1411,6 +1411,7 @@ class Main(QMainWindow):
             self._upgrade_scan_busy=False
             self.scan_worker=None
             worker.deleteLater()
+            self.set_upgrade_busy(False)
         worker.finished.connect(finished)
         worker.start()
 
