@@ -1,4 +1,4 @@
-"""RunDows 0.9.28 — Windows installation and management center."""
+"""RunDows 0.9.29 — Windows installation and management center."""
 import json
 import csv
 import zipfile
@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QHeaderView, QMessageBox as QtMessageBox, QFileDialog, QProgressBar, QDialog, QTextEdit, QInputDialog, QWizard, QWizardPage, QRadioButton, QListView, QToolButton
 )
 
-APP_VERSION = "0.9.28"
+APP_VERSION = "0.9.29"
 BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 ICON = BASE / "assets" / "rundows.svg"
 USER_DIR = Path(os.getenv("APPDATA") or Path.home()) / "RunDows"
