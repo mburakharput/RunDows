@@ -2,6 +2,7 @@
 import json
 from i18n import translate
 from operation_feedback import operation_result, safe_failure_detail
+from operation_center import OperationCenter
 from device_presentation import format_device_details
 import csv
 import zipfile
@@ -833,7 +834,7 @@ class Main(QMainWindow):
         super().__init__(); self.setWindowTitle('RunDows — Kur. Güncelle. Hazırla.')
         if ICON.exists(): self.setWindowIcon(QIcon(str(ICON)))
         self.resize(1420,870); self.setMinimumSize(1030,660)
-        self.prefs=QSettings('RunDows','RunDows');self.language=self.prefs.value('language','tr');self.language=self.language if self.language in ('tr','en') else 'tr';self.theme=self.prefs.value('theme','dark');self.theme=self.theme if self.theme in ('dark','light') else 'dark';self.nav=[];self.pages=[];self.selected=set();self.extra_packages=set();self.current=0;self.icon_worker=None;self.installer_worker=None;self.scan_worker=None;self.upgrade_worker=None;self.available_upgrades=[];self.upgrades_scanned_once=False;self.selected_upgrades=set();self.installed_catalog_ids=set();self.catalog_scan_worker=None;self.catalog_scan_busy=False;self.installed_inventory=[];self.installed_source_filter='all';self.installer_mode='Gerekli Programlar';self.remote_items=[];self.github_items=[];self.extra_source_items=[];self.remote_search_worker=None;self.remote_query="";self.source_filter=None;self.dynamic_logo_worker=None;self.logo_pending={};self.logo_attempted=set()
+        self.prefs=QSettings('RunDows','RunDows');self.language=self.prefs.value('language','tr');self.language=self.language if self.language in ('tr','en') else 'tr';self.theme=self.prefs.value('theme','dark');self.theme=self.theme if self.theme in ('dark','light') else 'dark';self.operation_center=OperationCenter();self.nav=[];self.pages=[];self.selected=set();self.extra_packages=set();self.current=0;self.icon_worker=None;self.installer_worker=None;self.scan_worker=None;self.upgrade_worker=None;self.available_upgrades=[];self.upgrades_scanned_once=False;self.selected_upgrades=set();self.installed_catalog_ids=set();self.catalog_scan_worker=None;self.catalog_scan_busy=False;self.installed_inventory=[];self.installed_source_filter='all';self.installer_mode='Gerekli Programlar';self.remote_items=[];self.github_items=[];self.extra_source_items=[];self.remote_search_worker=None;self.remote_query="";self.source_filter=None;self.dynamic_logo_worker=None;self.logo_pending={};self.logo_attempted=set()
         try:
             cache=LOGOS/'resolved-logo-map.json'
             if cache.is_file():
@@ -846,6 +847,46 @@ class Main(QMainWindow):
         from PySide6.QtCore import QTimer
         QTimer.singleShot(1000, self.auto_fetch_icons)
         QTimer.singleShot(1500, lambda: self.queue_logos([("winget",pid,name) for name,_,pid,_ in CATALOG]))
+
+    def operation_begin(self,kind,name):
+        operation_id=self.operation_center.add(kind,name)
+        self.operation_center.update(operation_id,state='running',stage='Başlatılıyor')
+        self.refresh_operations()
+        return operation_id
+
+    def operation_finish(self,operation_id,success,failed=0,cancelled=False):
+        state='cancelled' if cancelled else ('failed' if failed else 'success')
+        self.operation_center.update(operation_id,state=state,stage=operation_result(success,failed,cancelled,self.language),percent=100)
+        self.refresh_operations()
+
+    def refresh_operations(self):
+        if not hasattr(self,'operation_table'):return
+        table=self.operation_table
+        selected=table.currentRow()
+        old_id=table.item(selected,0).data(Qt.ItemDataRole.UserRole) if selected>=0 and table.item(selected,0) else None
+        table.setRowCount(len(self.operation_center.items))
+        for row,item in enumerate(reversed(self.operation_center.items)):
+            for col,value in enumerate((item.name,item.stage,str(item.percent)+'%',item.state)):
+                cell=QTableWidgetItem(str(value))
+                if col==0:cell.setData(Qt.ItemDataRole.UserRole,item.id)
+                table.setItem(row,col,cell)
+            if old_id==item.id:table.setCurrentCell(row,0)
+        self.refresh_operation_details()
+
+    def refresh_operation_details(self):
+        if not hasattr(self,'operation_detail_text'):return
+        row=self.operation_table.currentRow()
+        cell=self.operation_table.item(row,0) if row>=0 else None
+        self.operation_detail_text.setPlainText(self.operation_center.details(cell.data(Qt.ItemDataRole.UserRole)) if cell else '')
+
+    def copy_operation_details(self):
+        QApplication.clipboard().setText(self.operation_detail_text.toPlainText())
+
+    def export_operation_details(self):
+        contents=self.operation_detail_text.toPlainText()
+        if not contents:return
+        target,_=QFileDialog.getSaveFileName(self,'Teknik kaydı dışa aktar','RunDows-islem-kaydi.txt','Metin (*.txt)')
+        if target:Path(target).write_text(contents,encoding='utf-8')
 
     def queue_logos(self, entries):
         """Merge search/update results and fetch asynchronously in bounded batches."""
@@ -985,6 +1026,23 @@ class Main(QMainWindow):
             hero.addWidget(self.dashboard_last_refresh)
             tools=hbox();tools.addWidget(button('↻  Sistem özetini yenile',self.refresh_dashboard));tools.addWidget(button('İşlem geçmişi  →',lambda:self.switch(8)));tools.addWidget(button('Sistem araçları  →',lambda:self.switch(6)));tools.addStretch();hero.addLayout(tools)
             l.addWidget(panel(hero,True))
+            opbox=vbox(6)
+            opbox.addWidget(label('İşlem Merkezi · Son işlemler',13,True))
+            self.operation_table=self.placeholder_table(['İşlem','Aşama','İlerleme','Sonuç'])
+            self.operation_table.setMinimumHeight(150)
+            opbox.addWidget(self.operation_table)
+            self.operation_detail_toggle=QCheckBox('Teknik ayrıntıları göster')
+            opbox.addWidget(self.operation_detail_toggle)
+            self.operation_detail_text=QTextEdit();self.operation_detail_text.setReadOnly(True)
+            self.operation_detail_text.setVisible(False)
+            opbox.addWidget(self.operation_detail_text)
+            self.operation_detail_toggle.toggled.connect(self.operation_detail_text.setVisible)
+            self.operation_table.itemSelectionChanged.connect(self.refresh_operation_details)
+            actions=hbox()
+            actions.addWidget(button('Kaydı kopyala',self.copy_operation_details))
+            actions.addWidget(button('Kaydı dışa aktar',self.export_operation_details))
+            actions.addStretch();opbox.addLayout(actions)
+            l.addWidget(panel(opbox))
             metrics=QGridLayout();metrics.setSpacing(12)
             self.dashboard_metrics={}
             for j,(key,title_text,icon_name) in enumerate([
