@@ -79,19 +79,23 @@ def _download(url, destination, limit):
                 raise UnsafeUpdate("Invalid download content length") from exc
             if advertised_size < 0 or advertised_size > limit:
                 raise UnsafeUpdate("Update exceeds allowed size")
-        output = open(destination, "xb")
         try:
-            count = 0
-            while True:
-                chunk = response.read(min(1024*1024, limit-count+1))
-                if not chunk:
-                    break
-                count += len(chunk)
-                if count > limit:
-                    raise UnsafeUpdate("Update exceeds allowed size")
-                output.write(chunk)
-        finally:
-            output.close()
+            with open(destination, "xb") as output:
+                count = 0
+                while True:
+                    chunk = response.read(min(1024*1024, limit-count+1))
+                    if not chunk:
+                        break
+                    count += len(chunk)
+                    if count > limit:
+                        raise UnsafeUpdate("Update exceeds allowed size")
+                    output.write(chunk)
+                if advertised is not None and count != advertised_size:
+                    raise UnsafeUpdate("Incomplete update download")
+        except Exception:
+            # Never leave a partially downloaded installer behind.
+            Path(destination).unlink(missing_ok=True)
+            raise
 
 def download_verified(update):
     # Retain verified update in a dedicated temp directory until user opts to open it.
