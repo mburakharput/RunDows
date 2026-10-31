@@ -1988,11 +1988,11 @@ class Main(QMainWindow):
 
     def review_driver_backup(self):
         self.show_driver_section(2)
-        folder=QFileDialog.getExistingDirectory(self,'Sürücü yedeği klasörünü seç',str(Path.home()))
-        if not folder:return
         if getattr(self,'_backup_inspection_busy',False):
             QMessageBox.information(self,'Sürücü yedeği','Önceki yedek incelemesi devam ediyor.')
             return
+        folder=QFileDialog.getExistingDirectory(self,'Sürücü yedeği klasörünü seç',str(Path.home()))
+        if not folder:return
         self._backup_inspection_busy=True
         root=Path(folder)
         self.driver_backup_summary.setText('Sürücü yedeği arka planda inceleniyor…')
