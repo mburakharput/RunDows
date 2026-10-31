@@ -467,6 +467,7 @@ class InstallWorker(QThread):
             self.progress.emit(number,len(self.ids),pid)
             cmd=['winget','install','--id',pid,'--exact','--source','winget','--accept-source-agreements','--accept-package-agreements','--disable-interactivity']
             self.output.emit('> '+' '.join(cmd)+'\n')
+            ret=None
             try:
                 flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
                 self.process=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,text=True,errors='replace',creationflags=flags)
@@ -481,8 +482,7 @@ class InstallWorker(QThread):
             except OSError as exc:
                 failed+=1;failed_ids.append(pid);self.output.emit('Başlatılamadı: '+str(exc))
             finally:self.process=None
-            self.package_result.emit(number,pid,ret==0 and not self.abort if 'ret' in locals() else False)
-            if 'ret' in locals():del ret
+            self.package_result.emit(number,pid,ret==0 and not self.abort)
         self.failed_packages.emit(failed_ids)
         self.completed.emit(ok,failed)
 
