@@ -1318,7 +1318,7 @@ class Main(QMainWindow):
         box=QVBoxLayout(self.install_dialog);self.install_label=label('Kurulum başlıyor…',12,True);box.addWidget(self.install_label)
         self.install_progress=QProgressBar();self.install_progress.setRange(0,len(ids));box.addWidget(self.install_progress)
         self.install_log=QTextEdit();self.install_log.setReadOnly(True);box.addWidget(self.install_log)
-        cancel=button('Kurulumu durdur',self.cancel_install);box.addWidget(cancel)
+        self.install_cancel_btn=button('Kurulumu durdur',self.cancel_install);box.addWidget(self.install_cancel_btn)
         self._install_busy=True
         self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
         self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid}')))
@@ -1335,8 +1335,10 @@ class Main(QMainWindow):
     def cancel_install(self):
         if getattr(self,'_install_busy',False) and self.installer_worker:
             self.installer_worker.cancel();self.install_label.setText('Durdurma isteği gönderildi…')
+            self.install_cancel_btn.setEnabled(False)
 
     def install_finished(self,success,failure):
+        self.install_cancel_btn.setEnabled(False)
         clear_owned_downloads(USER_DIR / 'temp-downloads')
         self.install_progress.setValue(min(self.install_progress.maximum(),success+failure))
         aborted=bool(self.installer_worker and self.installer_worker.abort)
