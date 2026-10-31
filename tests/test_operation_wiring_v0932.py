@@ -45,3 +45,7 @@ def test_optional_details_and_safe_export():
 def test_legacy_log_widgets_are_redacted():
     assert "self.install_log.append(redact(line))" in body("preview_install")
     assert "self.upgrade_log.append(redact(line))" in body("preview_upgrade")
+
+def test_cancelled_or_failed_work_does_not_fake_full_progress():
+    code=body("operation_finish")
+    assert "progress = 100 if state == 'success' else None" in code
