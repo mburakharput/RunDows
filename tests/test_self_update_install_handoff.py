@@ -14,5 +14,7 @@ def test_verified_installer_launched_before_app_exits():
     assert code.index('verify_installer(')<code.index('os.startfile(str(installer))')<code.index('QApplication.instance().quit()')
 
 def test_installer_launch_failure_keeps_app_open():
-    assert "QMessageBox.warning(self,'Güncelleme engellendi','Kurulum başlatılamadı: '+str(exc))" in code
+    assert "safe_failure_detail(exc)" in code
+    assert "shutil.rmtree(installer.parent,ignore_errors=True)" in code
+    assert "translate('Kurulum başlatılamadı: ',self.language)" in code
     assert 'return' in code.split('QApplication.instance().quit()')[0]
