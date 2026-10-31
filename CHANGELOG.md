@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Uygulama içi güncellemede indirilecek dosyaların isimleri ve sürüm etiketi geçici dizin oluşturulmadan doğrulanıyor; beklenmeyen veya dizin dışına çıkabilecek adlar reddediliyor.
+- Geçersiz dosya adı, sürüm ve etiket için indirme başlamadığını kontrol eden regresyon testleri eklendi.
+
+
 - İmzalı güncelleme manifestindeki sürüm numaralarının yalnızca ASCII rakamlardan oluşması zorunlu hâle getirildi; güncelleme arayıcısındaki sürüm doğrulama kuralıyla tutarlılaştırıldı.
 - Unicode rakamlarla hazırlanmış sürüm etiketlerini reddeden güvenlik regresyon testleri eklendi.
 
