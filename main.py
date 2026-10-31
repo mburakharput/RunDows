@@ -898,14 +898,14 @@ class Main(QMainWindow):
         root=QWidget();self.setCentralWidget(root);outer=QHBoxLayout(root)
         outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
         sidebar=QFrame(); sidebar.setObjectName('sidebar');sidebar.setFixedWidth(258)
-        sl=QVBoxLayout(sidebar);sl.setContentsMargins(15,20,15,16);sl.setSpacing(7)
-        brand=QHBoxLayout();logo=QLabel();logo.setPixmap(QIcon(str(ICON)).pixmap(37,37));brand.addWidget(logo)
-        txt=QVBoxLayout();txt.setSpacing(0);txt.addWidget(label('RunDows',18,True));txt.addWidget(label('Kur. Güncelle. Hazırla.',9,muted=True));brand.addLayout(txt);sl.addLayout(brand)
+        sl=QVBoxLayout(sidebar);sl.setContentsMargins(12,17,12,14);sl.setSpacing(7)
+        brand=hbox(11);logo=QLabel();logo.setPixmap(QIcon(str(ICON)).pixmap(43,43));logo.setFixedSize(46,46);brand.addWidget(logo)
+        txt=QVBoxLayout();txt.setContentsMargins(0,0,0,0);txt.setSpacing(2);txt.addWidget(label('RunDows',17,True));self.brand_subtitle=label('Windows yönetim merkezi',9,muted=True);txt.addWidget(self.brand_subtitle);brand.addLayout(txt,1);sl.addLayout(brand)
         sl.addSpacing(24)
         for i,(symbol,name) in enumerate(MENU):
             b=button('   '+name,lambda _=False,n=i:self.switch(n));b.setObjectName('nav');b.setMinimumHeight(45);b.setIcon(QIcon(str(BASE / 'assets' / 'nav' / (symbol+'-idle.svg'))));b.setIconSize(QSize(26,26));b.setToolTip(name);sl.addWidget(b);self.nav.append(b)
         sl.addStretch(1)
-        sl.addWidget(label('RunDows v'+APP_VERSION+'  •  Winget entegrasyonu',9,muted=True));outer.addWidget(sidebar)
+        sl.addWidget(label('RunDows  •  v'+APP_VERSION,10,muted=True));sl.addWidget(label('mburakharput',9,muted=True));outer.addWidget(sidebar)
         frame=QWidget();right=QVBoxLayout(frame);right.setContentsMargins(22,10,22,17);right.setSpacing(8)
         header=QHBoxLayout();header.setContentsMargins(0,0,0,0);header.addStretch()
         header.addWidget(button('◐  Tema değiştir',self.toggle_theme));right.addLayout(header)
@@ -2333,6 +2333,7 @@ class Main(QMainWindow):
             ('Sonuç ve işlem geçmişi', 8, 'İşlem geçmişini kontrol et; tamamlanmayan işleri not al.'),
         ]
         self.wizard_checks=[]
+        l.addWidget(label('KONTROL LİSTESİ  •  Adımları tamamladıktan sonra işaretle',10,muted=True))
         top=hbox(10)
         self.wizard_summary=label('',11,muted=True)
         top.addWidget(self.wizard_summary,1)
@@ -2350,7 +2351,7 @@ class Main(QMainWindow):
             check.setMinimumWidth(24)
             check.setChecked(k in done)
             check.setAccessibleName(f'{name} tamamlandı')
-            check.setToolTip('İlgili işlemleri doğruladıktan sonra işaretle')
+            check.setToolTip('Bu adımı tamamladığını onayla; işlemler otomatik başlatılmaz')
             check.toggled.connect(lambda _checked: self.save_wizard_state())
             self.wizard_checks.append(check)
             row.addWidget(check)
@@ -2358,11 +2359,11 @@ class Main(QMainWindow):
             details.addWidget(label(f'{k+1:02d}  {name}',13,True))
             details.addWidget(label(description,10,muted=True))
             row.addLayout(details,1)
-            row.addWidget(button('Bölüme git  →',lambda _=False,n=page:self.switch(n)))
+            row.addWidget(button('İncele  →',lambda _=False,n=page:self.switch(n)))
             l.addWidget(panel(row))
-        self.wizard_next=button('Sıradaki adıma git  →',self.go_to_next_wizard_step,True)
+        self.wizard_next=button('İlk tamamlanmamış adımı aç  →',self.go_to_next_wizard_step,True)
         l.addWidget(self.wizard_next)
-        l.addWidget(label('Adımlar yalnızca sen işaretlediğinde tamamlanır. Asistan otomatik kurulum veya sürücü değişikliği başlatmaz.',10,muted=True))
+        l.addWidget(label('Her adım ilgili çalışan araca götürür. Tamamlanma işareti manuel onaydır; otomatik sistem değişikliği yapılmaz.',10,muted=True))
         self.update_wizard_progress()
 
     def load_wizard_state(self):
@@ -2377,7 +2378,7 @@ class Main(QMainWindow):
         completed=[i for i,check in enumerate(self.wizard_checks) if check.isChecked()]
         self.wizard_progress.setValue(len(completed))
         self.wizard_summary.setText(f'{len(completed)}/{len(self.wizard_steps)} adım tamamlandı')
-        self.wizard_next.setText('Tüm adımlar işaretlendi ✓' if len(completed)==len(self.wizard_steps) else 'Sıradaki adıma git  →')
+        self.wizard_next.setText('Tüm adımlar işaretlendi ✓' if len(completed)==len(self.wizard_steps) else 'İlk tamamlanmamış adımı aç  →')
         self.wizard_next.setEnabled(len(completed)<len(self.wizard_steps))
         return completed
 
