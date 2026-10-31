@@ -922,6 +922,7 @@ class Main(QMainWindow):
         self._refresh_nav_icons()
         if index == 0: self.refresh_dashboard()
         if index == 8: self.refresh_history()
+        if index == 7: self.refresh_wizard_activity()
         for i,b in enumerate(self.nav):
             b.setProperty('active',str(i==index).lower());b.style().unpolish(b);b.style().polish(b)
 
@@ -2335,6 +2336,11 @@ class Main(QMainWindow):
             ('Sonuç ve işlem geçmişi', 8, 'İşlem geçmişini kontrol et; tamamlanmayan işleri not al.'),
         ]
         self.wizard_checks=[]
+        self.wizard_activity_labels=[]
+        self.wizard_event_types=[
+            set(), {'profile'}, {'install'}, {'upgrade'}, {'backup','restore','files'},
+            {'driver','driver_backup'}, set(), set()
+        ]
         l.addWidget(label('KONTROL LİSTESİ  •  Adımları tamamladıktan sonra işaretle',10,muted=True))
         top=hbox(10)
         self.wizard_summary=label('',11,muted=True)
@@ -2360,6 +2366,9 @@ class Main(QMainWindow):
             details=vbox(3)
             details.addWidget(label(f'{k+1:02d}  {name}',13,True))
             details.addWidget(label(description,10,muted=True))
+            activity=label('İşlem kaydı kontrol ediliyor…',9,muted=True)
+            details.addWidget(activity)
+            self.wizard_activity_labels.append(activity)
             row.addLayout(details,1)
             row.addWidget(button('İncele  →',lambda _=False,n=page:self.switch(n)))
             l.addWidget(panel(row))
@@ -2367,6 +2376,20 @@ class Main(QMainWindow):
         l.addWidget(self.wizard_next)
         l.addWidget(label('Her adım ilgili çalışan araca götürür. Tamamlanma işareti manuel onaydır; otomatik sistem değişikliği yapılmaz.',10,muted=True))
         self.update_wizard_progress()
+        self.refresh_wizard_activity()
+
+    def refresh_wizard_activity(self):
+        if not hasattr(self,'wizard_activity_labels'):
+            return
+        events=load_events()
+        for i,widget in enumerate(self.wizard_activity_labels):
+            event_types=self.wizard_event_types[i]
+            if not event_types:
+                widget.setText('Bu adım için manuel doğrulama gerekir.')
+                continue
+            matches=[event for event in events if str(event.get('type','')).lower() in event_types]
+            widget.setText(f'İşlem geçmişinde {len(matches)} ilgili kayıt var; tamamlanmayı sen onaylarsın.' if matches else 'Henüz ilgili işlem kaydı yok; adımı kontrol et.')
+        self.apply_language()
 
     def load_wizard_state(self):
         try:
