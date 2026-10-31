@@ -1,5 +1,9 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- İmzalı güncelleme manifestindeki sürüm numaralarının yalnızca ASCII rakamlardan oluşması zorunlu hâle getirildi; güncelleme arayıcısındaki sürüm doğrulama kuralıyla tutarlılaştırıldı.
+- Unicode rakamlarla hazırlanmış sürüm etiketlerini reddeden güvenlik regresyon testleri eklendi.
+
+
 - Gerçek Qt penceresinde çalışan iş parçacığı varken kapanışın engellendiğini, işlem bitince kapanışın mümkün olduğunu ve worker referansının erken kaybolmadığını doğrulayan testler eklendi.
 
 
