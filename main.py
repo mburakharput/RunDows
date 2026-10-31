@@ -1,7 +1,7 @@
 """RunDows 0.9.31 — Windows installation and management center."""
 import json
 from i18n import translate
-from operation_feedback import operation_result, safe_failure_detail
+from operation_feedback import operation_result, safe_failure_detail, installer_error_hint
 from operation_center import OperationCenter, redact, state_label
 from operation_queue import OperationQueue
 from device_presentation import format_device_details
@@ -908,7 +908,14 @@ class Main(QMainWindow):
         if not hasattr(self,'operation_detail_text'):return
         row=self.operation_table.currentRow()
         cell=self.operation_table.item(row,0) if row>=0 else None
-        self.operation_detail_text.setPlainText(self.operation_center.details(cell.data(Qt.ItemDataRole.UserRole)) if cell else '')
+        operation_id=cell.data(Qt.ItemDataRole.UserRole) if cell else None
+        details=self.operation_center.details(operation_id) if operation_id is not None else ''
+        item=self.operation_center.get(operation_id) if operation_id is not None else None
+        if item and item.state=='failed' and item.kind in ('install','upgrade'):
+            hint=installer_error_hint(item.exit_code,self.language)
+            if hint:
+                details+='\n\n'+('Öneri: ' if self.language=='tr' else 'Suggestion: ')+hint
+        self.operation_detail_text.setPlainText(details)
 
     def copy_operation_details(self):
         QApplication.clipboard().setText(self.operation_detail_text.toPlainText())
