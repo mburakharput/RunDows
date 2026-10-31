@@ -921,6 +921,10 @@ class Main(QMainWindow):
                 inner=vbox(8);line=hbox(9);ico=QLabel();ico.setPixmap(card_icon(icon_name).pixmap(38,38));ico.setFixedSize(44,44);line.addWidget(ico);line.addWidget(label(title_text,12,True),1);inner.addLayout(line)
                 value=label('Kontrol ediliyor…',12,True);value.setObjectName('dashboardValue');inner.addWidget(value)
                 self.dashboard_metrics[key]=value
+                destination={'installed':1,'updates':2,'drivers':5,'activity':8}[key]
+                shortcut=button('Bölüme git  →',lambda _checked=False,index=destination:self.switch(index))
+                shortcut.setToolTip('İlgili RunDows bölümünü aç')
+                inner.addWidget(shortcut)
                 metrics.addWidget(panel(inner),j//4,j%4)
             l.addLayout(metrics)
             l.addWidget(label('Sistem Bilgileri',17,True))
