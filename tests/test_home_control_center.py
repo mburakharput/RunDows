@@ -18,5 +18,5 @@ def test_home_shortcuts_navigate_to_existing_sections():
 def test_refresh_updates_status_only_after_snapshot():
     code=body('refresh_dashboard')
     assert 'values,events=self.dashboard_snapshot()' in code
-    assert "self.dashboard_last_refresh.setText('Son kontrol: '" in code
+    assert "self.dashboard_last_refresh.setText(translate('Son kontrol: ',self.language)" in code
     assert code.index('values,events=self.dashboard_snapshot()') < code.index('self.dashboard_last_refresh.setText(')
