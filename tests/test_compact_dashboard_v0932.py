@@ -1,18 +1,19 @@
-"""The dashboard shows a compact summary while keeping advanced operations accessible."""
-import ast
+"""Compact dashboard preserves full operation tooling behind an obvious button."""
 from pathlib import Path
 
 SOURCE=(Path(__file__).resolve().parents[1]/"main.py").read_text(encoding="utf-8")
-TREE=ast.parse(SOURCE)
 
 def test_operation_details_collapsed_without_removing_features():
-    assert "self.operation_expand_toggle=QCheckBox('İşlem ayrıntılarını göster')" in SOURCE
+    assert "self.operation_expand_toggle=QPushButton('Ayrıntıları aç  ▾')" in SOURCE
+    assert "self.operation_expand_toggle.setCheckable(True)" in SOURCE
     assert "self.operation_expanded_area.setVisible(False)" in SOURCE
-    assert "self.operation_expand_toggle.toggled.connect(self.operation_expanded_area.setVisible)" in SOURCE
+    assert "self.operation_expand_toggle.toggled.connect(self.toggle_operation_details)" in SOURCE
     assert "expanded_layout.addWidget(self.operation_table)" in SOURCE
     assert "expanded_layout.addWidget(self.operation_status_filter)" in SOURCE
-    assert "self.operation_table.setMaximumHeight(220)" in SOURCE
-    assert "self.operation_detail_text.setMaximumHeight(160)" in SOURCE
+    assert "self.operation_table.setMaximumHeight(150)" in SOURCE
+    assert "self.operation_detail_text.setMaximumHeight(130)" in SOURCE
+    assert "self.operation_empty_label.setVisible(not ordered)" in SOURCE
+    assert "table.setVisible(bool(ordered))" in SOURCE
 
 def test_operation_features_still_wired():
     assert "self.operation_detail_toggle.toggled.connect(self.operation_detail_text.setVisible)" in SOURCE
@@ -20,3 +21,9 @@ def test_operation_features_still_wired():
     assert "button('Kaydı kopyala',self.copy_operation_details)" in SOURCE
     assert "button('Kaydı dışa aktar',self.export_operation_details)" in SOURCE
     assert "opbox.addWidget(self.operation_summary)" in SOURCE
+
+def test_dashboard_hero_is_compact():
+    assert "tools.addWidget(button('↻  Yenile',self.refresh_dashboard))" in SOURCE
+    assert "l.addWidget(panel(hero))" in SOURCE
+    assert "def toggle_operation_details(self, checked):" in SOURCE
+    assert "self.operation_expand_toggle.setText('Ayrıntıları gizle  ▴' if checked else 'Ayrıntıları aç  ▾')" in SOURCE
