@@ -17,7 +17,11 @@ class OperationQueue:
             raise ValueError(f"Operation already queued or running: {operation_id}")
         if self.active_id is None:
             self.active_id = operation_id
-            start()
+            try:
+                start()
+            except Exception:
+                self.active_id = None
+                raise
             return True
         self.pending.append((operation_id, start))
         return False
@@ -36,18 +40,22 @@ class OperationQueue:
         if self._draining:
             return True
         self._draining = True
+        first_error = None
         try:
             while self.active_id is None and self.pending:
                 task_id, start = self.pending.popleft()
                 self.active_id = task_id
                 try:
                     start()
-                except Exception:
-                    # Keep the queue usable if an unexpected callback raises.
+                except Exception as exc:
+                    # Unexpected callback failure must not strand later queued tasks.
                     self.active_id = None
-                    raise
+                    if first_error is None:
+                        first_error = exc
         finally:
             self._draining = False
+        if first_error is not None:
+            raise first_error
         return True
 
     def busy(self):
