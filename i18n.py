@@ -257,6 +257,20 @@ EN.update({
 
 EN.update({"Son kontrol: ": "Last checked: ", " · Sistem, disk, Winget ve işlem geçmişi yenilendi.": " · System, disk, Winget and activity history refreshed."})
 
+EN.update({
+    "Aygıt türü": "Device type",
+    "Aygıt": "Device",
+    "Aygıt örnek kimliği": "Device instance ID",
+    "Donanım kimlikleri": "Hardware IDs",
+    "Üretici": "Manufacturer",
+    "Sınıf": "Class",
+    "Durum": "Status",
+    "Sorun": "Problem",
+    "Sürücü": "Driver",
+    "Sürüm": "Version",
+    "Tarih": "Date",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
