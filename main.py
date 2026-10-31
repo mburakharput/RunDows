@@ -1154,23 +1154,6 @@ class Main(QMainWindow):
             self.operation_expand_toggle.toggled.connect(self.toggle_operation_details)
             opbox.addWidget(self.operation_expanded_area)
             l.addWidget(panel(opbox))
-            metrics=QGridLayout();metrics.setSpacing(12)
-            self.dashboard_metrics={}
-            for j,(key,title_text,icon_name) in enumerate([
-                ('installed','Yüklü programlar','Program kur'),
-                ('updates','Bekleyen güncellemeler','Güncelleme bekleyen'),
-                ('drivers','Sürücü taraması','Sistem durumu'),
-                ('activity','Son işlem','Son yedek'),
-            ]):
-                inner=vbox(8);line=hbox(9);ico=QLabel();ico.setPixmap(card_icon(icon_name).pixmap(38,38));ico.setFixedSize(44,44);line.addWidget(ico);line.addWidget(label(title_text,12,True),1);inner.addLayout(line)
-                value=label('Kontrol ediliyor…',12,True);value.setObjectName('dashboardValue');inner.addWidget(value)
-                self.dashboard_metrics[key]=value
-                destination={'installed':1,'updates':2,'drivers':5,'activity':8}[key]
-                shortcut=button('Bölüme git  →',lambda _checked=False,index=destination:self.switch(index))
-                shortcut.setToolTip('İlgili RunDows bölümünü aç')
-                inner.addWidget(shortcut)
-                metrics.addWidget(panel(inner),j//4,j%4)
-            l.addLayout(metrics)
             l.addWidget(label('Sistem Bilgileri',17,True))
             detail_grid=QGridLayout();detail_grid.setSpacing(9)
             self.dashboard_detail_cards={}
@@ -1260,7 +1243,7 @@ class Main(QMainWindow):
                 'drivers': f'{len(devices)} aygıt' if getattr(self,'_devices_scanned_once',False) else 'Henüz taranmadı',
                 'activity': (str(events[0].get('status') or events[0].get('type') or 'Kayıt var')[:55] if events else 'Henüz kayıt yok'),
             }
-            for key,widget in self.dashboard_metrics.items(): widget.setText(status.get(key,'—'))
+
             table=self.dashboard_recent;table.setRowCount(0)
             for event in events:
                 row=table.rowCount();table.insertRow(row)
