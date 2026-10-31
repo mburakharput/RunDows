@@ -1479,7 +1479,8 @@ class Main(QMainWindow):
         self.install_progress.setValue(number)
         name=next((item[0] for item in CATALOG if item[2]==pid),pid)
         state='Başarılı' if succeeded else 'Başarısız'
-        self.install_log.append(f'{number}. {name}: {state}')
+        symbol='✓' if succeeded else '✕'
+        self.install_log.append(f'{symbol}  {number}. {name} — {state}')
 
     def show_failed_install_links(self,failed_ids):
         links=[(next((item[0] for item in CATALOG if item[2]==pid),pid),WINGET_FALLBACK_PAGES[pid])
@@ -1503,6 +1504,9 @@ class Main(QMainWindow):
         USER_DIR.mkdir(parents=True,exist_ok=True)
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
             fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'success':success,'failure':failure,'cancelled':aborted,'packages':self.installer_worker.ids},ensure_ascii=False)+'\n')
+        if success and not aborted and hasattr(self,'refresh_installed_button'):
+            self.install_log.append('Yüklü program listesi arka planda yenileniyor…')
+            self.scan_catalog_installed()
 
     def updates(self,l):
         self.title(l,'Güncelleme Merkezi','Winget ile güncellemeleri tara, filtrele ve seçerek yükle.')
