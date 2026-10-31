@@ -15,7 +15,8 @@ def test_updates_enter_triggers_handler():
     body = ast.unparse(func)
     assert 'self.scan_updates()' in body
     assert 'self.render_upgrades()' in body
-    assert 'self.scan_worker.isRunning()' in body
+    assert "getattr(self, '_upgrade_scan_busy', False)" in body
+    assert 'self.scan_worker.isRunning()' not in body
 
 
 def test_scan_tracks_successful_results():
