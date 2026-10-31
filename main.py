@@ -1417,6 +1417,9 @@ class Main(QMainWindow):
             self.scan_worker=None
             worker.deleteLater()
             self.set_upgrade_busy(False)
+            failed=set(getattr(self,'last_failed_upgrades',[]))
+            available={item['id'] for item in getattr(self,'available_upgrades',[])}
+            self.retry_failed_btn.setEnabled(bool(failed & available))
         worker.finished.connect(finished)
         worker.start()
 
