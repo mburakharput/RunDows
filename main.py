@@ -2581,7 +2581,20 @@ class Main(QMainWindow):
     def refresh_localized_views(self):
         """Repaint cached results only; never trigger a system scan on language change."""
         if hasattr(self,'history_table'):
+            previous_row=self.history_table.currentRow()
+            old_entries=getattr(self,'visible_history',[])
+            selected=old_entries[previous_row] if 0<=previous_row<len(old_entries) else None
             self.refresh_history()
+            if selected is not None:
+                for row,entry in enumerate(self.visible_history):
+                    if entry is selected or (
+                        entry.get('date')==selected.get('date')
+                        and entry.get('type')==selected.get('type')
+                        and entry.get('detail')==selected.get('detail')
+                        and entry.get('status')==selected.get('status')):
+                        self.history_table.setCurrentCell(row,0)
+                        self.history_table.selectRow(row)
+                        break
         if hasattr(self,'device_table') and hasattr(self,'device_records'):
             previous_row=self.device_table.currentRow()
             previous_records=getattr(self,'visible_device_records',[])
