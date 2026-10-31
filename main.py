@@ -889,13 +889,13 @@ class Main(QMainWindow):
         if not hasattr(self,'operation_table'):return
         table=self.operation_table
         counts={state:sum(item.state==state for item in self.operation_center.items)
-                for state in ('queued','running','cancelling','success','failed','cancelled')}
+                for state in ('queued','running','cancelling','success','failed','cancelled','launched')}
         if hasattr(self,'operation_summary'):
             running=counts['running']+counts['cancelling']
             if self.language=='en':
-                summary=f"Running: {running}  ·  Queued: {counts['queued']}  ·  Completed: {counts['success']}  ·  Failed: {counts['failed']}"
+                summary=f"Running: {running}  ·  Queued: {counts['queued']}  ·  Completed: {counts['success']}  ·  Failed: {counts['failed']}  ·  Cancelled: {counts['cancelled']}  ·  Launched: {counts['launched']}"
             else:
-                summary=f"Devam eden: {running}  ·  Sırada: {counts['queued']}  ·  Başarılı: {counts['success']}  ·  Başarısız: {counts['failed']}"
+                summary=f"Devam eden: {running}  ·  Sırada: {counts['queued']}  ·  Başarılı: {counts['success']}  ·  Başarısız: {counts['failed']}  ·  İptal: {counts['cancelled']}  ·  Başlatıldı: {counts['launched']}"
             self.operation_summary.setText(summary)
         old_id=getattr(self,'_operation_selected_id',None)
         selected=table.currentRow()
