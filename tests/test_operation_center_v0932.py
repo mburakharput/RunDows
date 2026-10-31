@@ -70,3 +70,22 @@ def test_uninstaller_launch_not_misreported_as_success():
     assert c.update(task,state="launched")
     assert state_label(c.get(task).state)=="Harici işlem başlatıldı"
     assert not c.update(task,state="success")
+
+def test_cancellation_request_is_not_a_finished_result():
+    c=OperationCenter()
+    task=c.add("install","App")
+    assert not c.update(task,state="cancelling")
+    assert c.update(task,state="running")
+    assert c.update(task,state="cancelling")
+    assert state_label(c.get(task).state)=="İptal isteniyor"
+    assert state_label(c.get(task).state,"en")=="Cancellation requested"
+    assert c.update(task,state="cancelled")
+    assert not c.update(task,state="running")
+
+def test_request_cancellation_can_still_end_in_failure():
+    c=OperationCenter()
+    task=c.add("upgrade","App")
+    c.update(task,state="running")
+    c.update(task,state="cancelling")
+    assert c.update(task,state="failed")
+    assert c.get(task).state=="failed"
