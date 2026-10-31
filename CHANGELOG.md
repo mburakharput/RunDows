@@ -1,5 +1,14 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+### Birleşik İşlem Merkezi (geliştirme)
+- Ana Sayfa'ya kurulum, güncelleme, kaldırıcı başlatma ve sürücü görevlerinin durumlarını izleyen ortak tablo eklendi. Mevcut worker akışları korundu.
+- İşlem adı, aşama, ilerleme ve sonuç durumları; isteğe bağlı teknik kayıt paneli, kopyalama ve TXT dışa aktarma eklendi.
+- İşlem kayıtları sınırlı bellekte tutuluyor, yaygın hassas değerler maskeleniyor ve worker çıktılarından çıkış kodları ayrıştırılıyor.
+- Kurulum/güncelleme iptal istekleri işlem merkezinde gösteriliyor. Harici kaldırıcı için doğrulanmamış başarı bildirilmez.
+- Başarısız/iptal edilen kurulumlarda uygulamaya ait geçici indirmeler korunuyor. Tam başarıda yalnızca sahip olunan temp-downloads alanı temizleniyor.
+- Birim testleri ve Windows manuel test senaryoları ISLEM_MERKEZI_TEST_PLANI.md içine kaydedildi.
+
+
 - Ed25519 yayın imzalama aracı büyük Windows kurulum dosyalarının SHA-256 özetini artık 1 MiB parçalarla hesaplıyor; imzalı manifest alanları değiştirilmedi.
 - Parçalı özet hesaplama ve manifest sözleşmesi için regresyon testleri eklendi.
 
