@@ -62,3 +62,11 @@ def test_operation_status_labels_in_both_languages():
     assert state_label("success")=="Başarılı"
     assert state_label("failed","en")=="Failed"
     assert state_label("cancelled","en")=="Cancelled"
+
+def test_uninstaller_launch_not_misreported_as_success():
+    c=OperationCenter()
+    task=c.add("uninstall","App")
+    assert c.update(task,state="running")
+    assert c.update(task,state="launched")
+    assert state_label(c.get(task).state)=="Harici işlem başlatıldı"
+    assert not c.update(task,state="success")
