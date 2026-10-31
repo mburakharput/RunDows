@@ -9,13 +9,13 @@ entry=next(n for n in TREE.body if isinstance(n,ast.Assign) and any(isinstance(t
 items=ast.literal_eval(entry.value)
 
 def test_official_links_use_https_and_expected_domains():
-    domains={'intel.com','amd.com','nvidia.com'}
+    domains={'intel.com','amd.com','nvidia.com','videolan.org','7-zip.org','libreoffice.org','mozilla.org','brave.com','bitwarden.com','keepassxc.org','sumatrapdfreader.org','voidtools.com','getsharex.com','microsoft.com','handbrake.fr','audacityteam.org','obsproject.com','notepad-plus-plus.org','gimp.org','telegram.org','zoom.us'}
     assert len(items)>=3
     for name,publisher,url,category in items:
         parsed=urlparse(url)
         assert parsed.scheme=='https'
         assert parsed.hostname and (parsed.hostname in domains or any(parsed.hostname.endswith('.'+domain) for domain in domains))
-        assert category=='Araçlar'
+        assert category in {'Araçlar','Verimlilik','Ofis','Güvenlik','İletişim','İnternet','Medya'}
 
 def test_manual_download_entries_not_added_to_winget_selection():
     source=SOURCE.split('    def refresh_catalog(self',1)[1].split('    def update_install_selection_state(self)',1)[0]
@@ -24,3 +24,8 @@ def test_manual_download_entries_not_added_to_winget_selection():
     assert "QDesktopServices.openUrl(QUrl(link))" in source
     assert 'len(other_rows)+len(official_rows)' in source
     assert "self.catalog.setItem(index,0,QTableWidgetItem('—'))" in source
+
+def test_manual_pages_include_general_useful_software():
+    assert len(items)>=20
+    names={name for name,_,_,_ in items}
+    assert {'LibreOffice','VLC media player','Bitwarden','Everything','ShareX','OBS Studio'}.issubset(names)
