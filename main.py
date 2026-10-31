@@ -2538,8 +2538,8 @@ class Main(QMainWindow):
         self.system_detail_view.setPlainText('Ayrıntılı bilgileri görüntülemek için “Ayrıntıları yenile” seçeneğini kullanın.')
         l.addWidget(self.system_detail_view)
         legacy=hbox()
-        legacy.addWidget(button('Temel raporu önizle',self.preview_report))
-        legacy.addWidget(button('Temel JSON raporu kaydet',self.report,True))
+        legacy.addWidget(button('Sistem raporunu önizle',self.preview_report))
+        legacy.addWidget(button('JSON raporu kaydet',self.report,True))
         legacy.addStretch();l.addLayout(legacy)
     def refresh_system_details(self):
         self._system_details_report=detailed_system_report()
