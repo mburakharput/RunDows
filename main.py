@@ -2099,12 +2099,6 @@ class Main(QMainWindow):
 
     def tools(self,l):
         self.title(l,'Sistem Araçları','Windows yönetim sayfalarına güvenli erişim ve salt okunur sistem raporları.')
-        self.grid(l,[
-            self.tile('Başlangıç uygulamaları','Oturum açılışında başlayan uygulamalar'),
-            self.tile('Depolama analizi','Disk alanı ve depolama ayarları'),
-            self.tile('Windows Update','Windows güncelleme ayarlarını aç'),
-            self.tile('Sistem raporu','Donanım ve sistem bilgilerini dışa aktar')
-        ])
         actions=hbox(8)
         for text,uri in [('Başlangıç','ms-settings:startupapps'),('Depolama','ms-settings:storagesense'),('Windows Update','ms-settings:windowsupdate'),('Windows hakkında','ms-settings:about')]:
             actions.addWidget(button(text,lambda _checked=False,u=uri:self.open_windows_uri(u)))
