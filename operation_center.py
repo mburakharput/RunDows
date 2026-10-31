@@ -5,14 +5,14 @@ import re
 
 _SECRET = re.compile(r"(?i)(password|passwd|token|api[_-]?key|secret|authorization|access[_-]?key)(\s*[:=]\s*)([^\s,;]+)")
 _BEARER = re.compile(r"(?i)\bBearer\s+[^\s,;]+")
-_STATES = {"queued", "running", "success", "failed", "cancelled", "launched"}
+_STATES = {"queued", "running", "cancelling", "success", "failed", "cancelled", "launched"}
 _FINAL = {"success", "failed", "cancelled", "launched"}
 
 def state_label(state, language="tr"):
     labels = {
-        "tr": {"queued": "Sırada", "running": "Devam ediyor", "success": "Başarılı",
+        "tr": {"queued": "Sırada", "running": "Devam ediyor", "cancelling": "İptal isteniyor", "success": "Başarılı",
                "failed": "Başarısız", "cancelled": "İptal edildi", "launched": "Harici işlem başlatıldı"},
-        "en": {"queued": "Queued", "running": "Running", "success": "Completed",
+        "en": {"queued": "Queued", "running": "Running", "cancelling": "Cancellation requested", "success": "Completed",
                "failed": "Failed", "cancelled": "Cancelled", "launched": "External uninstaller launched"},
     }
     return labels["en" if language == "en" else "tr"].get(state, str(state))
@@ -56,7 +56,9 @@ class OperationCenter:
         if item is None:
             return False
         if state is not None:
-            if state not in _STATES or item.state in _FINAL and state != item.state:
+            if state not in _STATES or (item.state in _FINAL and state != item.state):
+                return False
+            if state == "cancelling" and item.state not in ("running", "cancelling"):
                 return False
             item.state = state
         if stage is not None:
