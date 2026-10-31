@@ -32,3 +32,8 @@ def test_cancelled_install_reported_and_logged():
     assert 'self.installer_worker.abort' in code
     assert 'Durduruldu' in code
     assert "'cancelled':aborted" in code
+
+def test_cancel_button_disables_after_request_and_completion():
+    assert 'self.install_cancel_btn.setEnabled(False)' in method('cancel_install')
+    assert 'self.install_cancel_btn.setEnabled(False)' in method('install_finished')
+    assert "self.install_cancel_btn=button('Kurulumu durdur',self.cancel_install)" in method('preview_install')
