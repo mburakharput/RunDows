@@ -1,5 +1,8 @@
 # RunDows 0.9.32 — Geliştirme aşaması (yayımlanmadı)
 
+- Kesilen veya eksik kalan güncelleme indirmeleri artık kısmi EXE dosyası bırakmıyor; bildirilen Content-Length ile alınan bayt sayısı eşleşmek zorunda. Ağ kesintisi ve dosya temizliği için testler eklendi.
+
+
 - Güncelleme indirmesinde `Content-Length` üst sınır kontrolü ve sınırı aşmadan duran parçalı okuma eklendi. Geçersiz boyut bilgisi indirme dosyası oluşturulmadan reddediliyor.
 - Ağ erişimi gerektirmeyen indirme boyutu ve yönlendirme testleri eklendi.
 
