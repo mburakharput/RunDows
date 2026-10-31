@@ -2590,6 +2590,7 @@ class Main(QMainWindow):
             if selected is not None:
                 for row,device in enumerate(self.visible_device_records):
                     if device is selected or (selected.get('instance_id') and device.get('instance_id')==selected.get('instance_id')):
+                        self.device_table.setCurrentCell(row,0)
                         self.device_table.selectRow(row)
                         self.show_device_details()
                         break
@@ -2601,6 +2602,7 @@ class Main(QMainWindow):
             if selected_id:
                 for row,item in enumerate(self.visible_upgrades()):
                     if item['id']==selected_id:
+                        self.upgrades_table.setCurrentCell(row,1)
                         self.upgrades_table.selectRow(row)
                         break
 
