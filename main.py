@@ -1519,6 +1519,7 @@ class Main(QMainWindow):
             self._upgrade_busy=False
             self.upgrade_worker=None
             worker.deleteLater()
+            self.set_upgrade_busy(False)
             self.scan_updates()
         worker.finished.connect(finished)
         self._upgrade_busy=True
@@ -1578,7 +1579,7 @@ class Main(QMainWindow):
         with (USER_DIR/'install-history.jsonl').open('a',encoding='utf-8') as fh:
             fh.write(json.dumps({'date':datetime.now().astimezone().isoformat(),'type':'upgrade','success':ok,'failure':failed,'cancelled':aborted,'packages':self.upgrade_worker.ids,'failed_packages':getattr(self,'last_failed_upgrades',[])},ensure_ascii=False)+'\n')
         self.set_upgrade_busy(False)
-        self.retry_failed_btn.setEnabled(bool(getattr(self,'last_failed_upgrades',[])))
+        self.retry_failed_btn.setEnabled(False)
         self.refresh_dashboard()
         self.upgrade_status.setText('Güncelleme tamamlandı; işlem sonlanınca liste yeniden taranacak…')
 
