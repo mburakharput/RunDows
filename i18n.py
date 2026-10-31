@@ -255,6 +255,8 @@ EN.update({
     "Dış kaynak · doğrulanmadı": "External source · unverified",
 })
 
+EN.update({"Son kontrol: ": "Last checked: ", " · Sistem, disk, Winget ve işlem geçmişi yenilendi.": " · System, disk, Winget and activity history refreshed."})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
