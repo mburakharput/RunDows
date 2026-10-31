@@ -2496,10 +2496,33 @@ class Main(QMainWindow):
                 original=widget.text()
                 widget.setProperty('rundows_tr_text',original)
             widget.setText(translate(original,self.language))
+        # Combo item labels and table headers are not QLabel descendants.
+        for combo in self.findChildren(QComboBox):
+            for index in range(combo.count()):
+                original=combo.itemData(index, Qt.ItemDataRole.UserRole + 12)
+                if original is None:
+                    original=combo.itemText(index)
+                    combo.setItemData(index,original,Qt.ItemDataRole.UserRole + 12)
+                combo.setItemText(index,translate(original,self.language))
+        for table in self.findChildren(QTableWidget):
+            for index in range(table.columnCount()):
+                item=table.horizontalHeaderItem(index)
+                if item is not None:
+                    original=item.data(Qt.ItemDataRole.UserRole + 12)
+                    if original is None:
+                        original=item.text()
+                        item.setData(Qt.ItemDataRole.UserRole + 12,original)
+                    item.setText(translate(original,self.language))
         if hasattr(self,'language_combo'):
             self.language_combo.blockSignals(True)
             self.language_combo.setCurrentIndex(1 if self.language=='en' else 0)
             self.language_combo.blockSignals(False)
+
+    def translate_dialog(self,title,message,kind='information'):
+        caption=translate(title,self.language)
+        detail=translate(message,self.language)
+        method=getattr(QMessageBox,kind)
+        method(self,caption,detail)
 
     def show_language_info(self):
         QMessageBox.information(self,'RunDows dil ayarı',
