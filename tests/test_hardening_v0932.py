@@ -69,3 +69,19 @@ def test_qt_device_details_widget_renders_in_both_languages():
     editor.setPlainText(turkish)
     assert editor.toPlainText().startswith("Aygıt türü:")
     editor.close()
+
+
+def test_shutdown_refuses_to_destroy_live_threads():
+    code=body("closeEvent")
+    assert "worker.isRunning()" in code
+    assert "event.ignore()" in code
+    assert "super().closeEvent(event)" in code
+    assert "worker.terminate()" not in code
+    assert "worker.wait()" not in code
+
+
+def test_safe_shutdown_message_is_localized():
+    from i18n import translate
+    assert translate("İşlem devam ediyor", "en") == "Operation in progress"
+    assert "cannot close" in translate(
+        "Devam eden işlemler bitmeden RunDows kapatılamaz. İşlem tamamlanınca tekrar deneyin.", "en")
