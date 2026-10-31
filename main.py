@@ -453,6 +453,7 @@ class InstallWorker(QThread):
     progress=Signal(int,int,str)
     completed=Signal(int,int)
     failed_packages=Signal(list)
+    package_result=Signal(int,str,bool)
     def __init__(self, ids):
         super().__init__();self.ids=list(ids);self.abort=False;self.process=None
     def cancel(self):
@@ -480,6 +481,8 @@ class InstallWorker(QThread):
             except OSError as exc:
                 failed+=1;failed_ids.append(pid);self.output.emit('Başlatılamadı: '+str(exc))
             finally:self.process=None
+            self.package_result.emit(number,pid,ret==0 and not self.abort if 'ret' in locals() else False)
+            if 'ret' in locals():del ret
         self.failed_packages.emit(failed_ids)
         self.completed.emit(ok,failed)
 
@@ -1454,7 +1457,8 @@ class Main(QMainWindow):
         self.install_cancel_btn=button('Kurulumu durdur',self.cancel_install);box.addWidget(self.install_cancel_btn)
         self._install_busy=True
         self.installer_worker=InstallWorker(ids);self.installer_worker.output.connect(self.install_log.append)
-        self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid}')))
+        self.installer_worker.progress.connect(lambda n,total,pid:(self.install_progress.setValue(n-1),self.install_label.setText(f'{n}/{total}: {pid} kuruluyor…')))
+        self.installer_worker.package_result.connect(self.show_install_package_result)
         self.installer_worker.failed_packages.connect(self.show_failed_install_links)
         self.installer_worker.completed.connect(self.install_finished)
         worker=self.installer_worker
@@ -1470,6 +1474,12 @@ class Main(QMainWindow):
         if getattr(self,'_install_busy',False) and self.installer_worker:
             self.installer_worker.cancel();self.install_label.setText('Durdurma isteği gönderildi…')
             self.install_cancel_btn.setEnabled(False)
+
+    def show_install_package_result(self,number,pid,succeeded):
+        self.install_progress.setValue(number)
+        name=next((item[0] for item in CATALOG if item[2]==pid),pid)
+        state='Başarılı' if succeeded else 'Başarısız'
+        self.install_log.append(f'{number}. {name}: {state}')
 
     def show_failed_install_links(self,failed_ids):
         links=[(next((item[0] for item in CATALOG if item[2]==pid),pid),WINGET_FALLBACK_PAGES[pid])
