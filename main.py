@@ -713,7 +713,8 @@ class QComboBox(QtComboBox):
         super().__init__(*args, **kwargs)
         view = QListView(self)
         view.setUniformItemSizes(True)
-        view.setSpacing(3)
+        view.setSpacing(2)
+        view.setMinimumWidth(260)
         self.setView(view)
         self.setMinimumHeight(38)
 
@@ -1731,7 +1732,6 @@ class Main(QMainWindow):
         except (OSError,ValueError,TypeError) as exc:QMessageBox.warning(self,'Geçersiz profil',str(exc))
     def files(self,l):
         self.title(l,'Dosya ve Ayarlar','Yedek arşivlerini görüntüle, doğrula ve güvenli biçimde geri yükle.')
-        self.grid(l,[self.tile('Yedekleme','Seçtiğin klasörleri ZIP olarak sakla'),self.tile('Arşiv inceleme','Yedeği açmadan dosya ve boyutları gör'),self.tile('SHA-256','Arşiv parmak izini doğrula'),self.tile('Geri yükleme','Mevcut dosyaların üzerine yazma')])
         row=hbox()
         row.addWidget(button('Klasör yedeği oluştur',self.backup_files,True))
         row.addWidget(button('Yedekleri listele',self.list_backup_files))
@@ -2148,7 +2148,9 @@ class Main(QMainWindow):
         done=self.load_wizard_state()
         for k,(name,page,description) in enumerate(self.wizard_steps):
             row=hbox(12)
+            row.setContentsMargins(16,10,16,10)
             check=QCheckBox()
+            check.setMinimumWidth(24)
             check.setChecked(k in done)
             check.setAccessibleName(f'{name} tamamlandı')
             check.setToolTip('İlgili işlemleri doğruladıktan sonra işaretle')
