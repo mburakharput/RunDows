@@ -923,6 +923,11 @@ class Main(QMainWindow):
                 self.dashboard_metrics[key]=value
                 metrics.addWidget(panel(inner),j//4,j%4)
             l.addLayout(metrics)
+            l.addWidget(label('Sistem Bilgileri',17,True))
+            self.dashboard_details=QTextEdit();self.dashboard_details.setReadOnly(True)
+            self.dashboard_details.setMinimumHeight(135);self.dashboard_details.setMaximumHeight(190)
+            l.addWidget(self.dashboard_details)
+            l.addWidget(label('Bilgiler yalnızca görüntülenir; donanım ayarları değiştirilmez.',10,muted=True))
             l.addWidget(label('Hızlı İşlemler',17,True))
             self.grid(l,[self.tile('Program kur','Yazılımları seç ve kuyruğu hazırla',(1,)),self.tile('Güncellemeleri kontrol et','Yüklü sürümleri karşılaştır',(2,)),self.tile('Kurulum profili oluştur','Bilgisayar tercihlerini kaydet',(3,)),self.tile('Dosyaları yedekle','Klasör tercihlerini yönet',(4,)),self.tile('Sürücüleri kontrol et','Donanım sürücülerini incele',(5,)),self.tile('Kurulum asistanı','Yeni Windows kurulumunu planla',(7,))],3)
             l.addWidget(label('Son İşlemler',17,True))
@@ -955,10 +960,27 @@ class Main(QMainWindow):
         last=backups[0].get('date','')[:16].replace('T',' ') if backups else 'Henüz kayıt yok'
         return {'system':system,'disk':disk,'winget':winget,'backup':last},events[:5]
 
+    def dashboard_memory_text(self):
+        if sys.platform!='win32':return 'Yalnızca Windows üzerinde görüntülenir'
+        try:
+            import ctypes
+            class MemoryStatus(ctypes.Structure):
+                _fields_=[('dwLength',ctypes.c_ulong),('dwMemoryLoad',ctypes.c_ulong),('ullTotalPhys',ctypes.c_ulonglong),('ullAvailPhys',ctypes.c_ulonglong),('ullTotalPageFile',ctypes.c_ulonglong),('ullAvailPageFile',ctypes.c_ulonglong),('ullTotalVirtual',ctypes.c_ulonglong),('ullAvailVirtual',ctypes.c_ulonglong),('ullAvailExtendedVirtual',ctypes.c_ulonglong)]
+            status=MemoryStatus();status.dwLength=ctypes.sizeof(status)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return 'Bilgi alınamadı'
+            total=status.ullTotalPhys/(1024**3);used=(status.ullTotalPhys-status.ullAvailPhys)/(1024**3)
+            return f'{total:.1f} GB toplam · {used:.1f} GB kullanımda'
+        except (OSError,AttributeError,ValueError):return 'Bilgi alınamadı'
+
     def refresh_dashboard(self):
         if not hasattr(self,'dashboard_metrics'):return
         try:
             values,events=self.dashboard_snapshot()
+            report=system_report()
+            if hasattr(self,'dashboard_details'):
+                detail_rows=[('İşletim sistemi',str(report.get('system','—'))+' '+str(report.get('release',''))),('Windows sürüm bilgisi',str(report.get('version','—'))),('İşlemci',str(report.get('processor') or platform.processor() or 'Bilgi alınamadı')),('Mimari',str(report.get('machine','—'))),('Bellek',self.dashboard_memory_text()),('Disk kullanımı',values.get('disk','—')),('Winget',values.get('winget','—'))]
+                self.dashboard_details.setPlainText('\n'.join(f'{key}: {value}' for key,value in detail_rows))
             for key,widget in self.dashboard_metrics.items(): widget.setText(values.get(key,'—'))
             table=self.dashboard_recent;table.setRowCount(0)
             for event in events:
