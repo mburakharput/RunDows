@@ -1962,6 +1962,9 @@ class Main(QMainWindow):
         QDesktopServices.openUrl(QUrl('https://www.catalog.update.microsoft.com/'))
     def inspect_drivers(self):
         self.show_driver_section(1)
+        if getattr(self,'_driver_inline_busy',False):
+            self.driver_packages_summary.setText('Bir sürücü işlemi hâlâ devam ediyor.')
+            return
         self.driver_packages_table.setRowCount(0)
         self.driver_packages_output.clear()
         def display(data):
@@ -1978,6 +1981,9 @@ class Main(QMainWindow):
 
     def backup_drivers(self):
         self.show_driver_section(1)
+        if getattr(self,'_driver_inline_busy',False):
+            self.driver_packages_summary.setText('Bir sürücü işlemi hâlâ devam ediyor.')
+            return
         dest=QFileDialog.getExistingDirectory(self,'Sürücü yedek klasörü',str(Path.home()))
         if not dest:return
         if QMessageBox.question(self,'Sürücü yedeği',f'PnPUtil üçüncü taraf sürücü paketlerini buraya kopyalayacak:\n{dest}\n\nYönetici izni gerekebilir. Devam edilsin mi?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:return
