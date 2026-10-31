@@ -132,7 +132,7 @@ def home_system_summary():
             if build.isdigit() and int(build) >= 22000:
                 product = product.replace("Windows 10", "Windows 11")
             summary["windows"] = " · ".join(p for p in (product, display, f"Derleme {build}") if p)
-    except (OSError, ValueError):
+    except (OSError, ValueError, ImportError):
         pass
     script = (
         "$ErrorActionPreference='Stop';"
