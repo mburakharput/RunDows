@@ -884,6 +884,16 @@ class Main(QMainWindow):
         selected=table.currentRow()
         old_id=table.item(selected,0).data(Qt.ItemDataRole.UserRole) if selected>=0 and table.item(selected,0) else None
         ordered=sorted(self.operation_center.items,key=lambda item:(item.state not in ('running','cancelling'),item.state!='queued',-item.id))
+        filter_index=self.operation_status_filter.currentIndex() if hasattr(self,'operation_status_filter') else 0
+        groups={
+            1: {'running','cancelling'},
+            2: {'queued'},
+            3: {'success','launched'},
+            4: {'failed'},
+            5: {'cancelled'},
+        }
+        if filter_index in groups:
+            ordered=[item for item in ordered if item.state in groups[filter_index]]
         table.setRowCount(len(ordered))
         for row,item in enumerate(ordered):
             progress_text = '—' if item.state == 'queued' else str(item.percent) + '%'
@@ -1070,6 +1080,10 @@ class Main(QMainWindow):
             l.addWidget(panel(hero,True))
             opbox=vbox(6)
             opbox.addWidget(label('İşlem Merkezi · Son işlemler',13,True))
+            self.operation_status_filter=QtComboBox()
+            self.operation_status_filter.addItems(['Tümü','Devam eden','Sıradaki','Başarılı','Başarısız','İptal edilen'])
+            self.operation_status_filter.currentIndexChanged.connect(self.refresh_operations)
+            opbox.addWidget(self.operation_status_filter)
             self.operation_table=self.placeholder_table(['İşlem','Aşama','İlerleme','Sonuç'])
             self.operation_table.setMinimumHeight(150)
             opbox.addWidget(self.operation_table)
