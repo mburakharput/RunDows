@@ -1101,7 +1101,7 @@ class Main(QMainWindow):
                 table.setRowCount(1)
                 table.setItem(0,1,QTableWidgetItem('Henüz işlem kaydı yok'))
             if hasattr(self,'dashboard_last_refresh'):
-                self.dashboard_last_refresh.setText('Son kontrol: '+datetime.now().strftime('%d.%m.%Y %H:%M')+' · Sistem, disk, Winget ve işlem geçmişi yenilendi.')
+                self.dashboard_last_refresh.setText(translate('Son kontrol: ',self.language)+datetime.now().strftime('%d.%m.%Y %H:%M')+translate(' · Sistem, disk, Winget ve işlem geçmişi yenilendi.',self.language))
         except (OSError,ValueError,TypeError) as exc:
             self.statusBar().showMessage('Sistem özeti okunamadı: '+str(exc)[:180],7000)
 
