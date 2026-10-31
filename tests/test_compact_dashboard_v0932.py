@@ -37,7 +37,7 @@ def test_quick_actions_replace_redundant_status_cards():
     assert "metrics=QGridLayout()" not in page
     assert "operation_head.addWidget(self.operation_expand_toggle)" in page
     assert "opbox.addLayout(operation_head)" in page
-    assert "if not hasattr(self,'dashboard_recent'):return" in SOURCE
+    assert "if not hasattr(self,'dashboard_last_refresh'):return" in SOURCE
 
 def test_no_operations_have_clear_summary():
     assert "summary='Henüz işlem yapılmadı.'" in SOURCE
@@ -46,3 +46,10 @@ def test_active_operation_is_visible_without_expanding_table():
     assert "if item.state in ('running','cancelling')" in SOURCE
     assert 'summary=f"{active.name} · {active.stage}{progress}  |  {summary}"' in SOURCE
     assert "self.operation_summary.setToolTip(summary)" in SOURCE
+
+def test_home_has_only_one_operation_history_surface():
+    page=SOURCE.split("    def build_page(self,i,l):",1)[1].split("    def dashboard_snapshot(self):",1)[0]
+    assert "self.dashboard_recent=" not in page
+    assert "l.addWidget(label('Son İşlemler',17,True))" not in page
+    assert "operation_head.addWidget(self.operation_expand_toggle)" in page
+    assert "button('İşlem geçmişi  →',lambda:self.switch(8))" in page
