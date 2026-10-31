@@ -1013,9 +1013,9 @@ class Main(QMainWindow):
             upgrades=getattr(self,'available_upgrades',[])
             devices=getattr(self,'device_records',[])
             status={
-                'installed': f'{len(installed)} kayıt' if installed else 'Listeyi tarayın',
+                'installed': f'{len(installed)} kayıt' if getattr(self,'_inventory_scanned_once',False) else 'Henüz taranmadı',
                 'updates': f'{len(upgrades)} güncelleme' if getattr(self,'upgrades_scanned_once',False) else 'Henüz taranmadı',
-                'drivers': f'{len(devices)} aygıt' if devices else 'Henüz taranmadı',
+                'drivers': f'{len(devices)} aygıt' if getattr(self,'_devices_scanned_once',False) else 'Henüz taranmadı',
                 'activity': (str(events[0].get('status') or events[0].get('type') or 'Kayıt var')[:55] if events else 'Henüz kayıt yok'),
             }
             for key,widget in self.dashboard_metrics.items(): widget.setText(status.get(key,'—'))
@@ -1329,6 +1329,8 @@ class Main(QMainWindow):
         if error:
             self.installed_note.setText('Tarama başarısız: '+error[:200]);return
         self.installed_inventory=packages
+        self._inventory_scanned_once=True
+        self.refresh_dashboard()
         self.refresh_inventory_tab_labels()
         self.queue_logos([('installed',str(entry.get('id') or entry.get('name') or ''),str(entry.get('name') or ''))
                           for entry in packages if entry.get('name')])
@@ -1488,6 +1490,7 @@ class Main(QMainWindow):
         self.set_upgrade_busy(False);self.upgrades_scanned_once=not bool(error);self.available_upgrades=items;self.selected_upgrades.clear();self.render_upgrades()
         self.queue_logos([('winget',item['id'],item['name']) for item in items])
         self.upgrade_status.setText(('Tarama hatası: '+error) if error else (f'{len(items)} güncellenebilir paket bulundu.' if items else 'Winget tarafından listelenen güncelleme bulunamadı.'))
+        self.refresh_dashboard()
 
     def set_upgrade_busy(self,busy):
         active=bool(busy or getattr(self,'_upgrade_scan_busy',False) or getattr(self,'_upgrade_busy',False))
@@ -1998,7 +2001,9 @@ class Main(QMainWindow):
         self.devices_worker=worker
         def completed(items):
             self.device_records=items
+            self._devices_scanned_once=True
             self.render_devices()
+            self.refresh_dashboard()
             save_event('devices','Tarandı',f'{len(items)} aygıt incelendi.')
         def failed(message):
             self.device_summary.setText('Aygıt taraması başarısız: '+message[:250])
