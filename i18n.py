@@ -280,6 +280,17 @@ EN.update({
     "Kurulum başlatılamadı: ": "Installer could not be launched: ",
 })
 
+EN.update({
+    "Bir sürücü işlemi hâlâ devam ediyor.": "A driver operation is still running.",
+    "PnPUtil çıktı verdi fakat paket tablosu ayrıştırılamadı; ham çıktıyı inceleyebilirsin.": "PnPUtil returned output, but driver packages could not be parsed. Review the raw output.",
+    "Sürücü paketleri taraması": "Driver package scan",
+    "Sürücü yedeği": "Driver backup",
+    " devam ediyor…": " in progress…",
+    " tamamlandı.": " completed.",
+    " başarısız: ": " failed: ",
+    "Aygıt taraması başarısız: ": "Device scan failed: ",
+})
+
 def translate(text, language="tr"):
     if language != "en":
         return text
