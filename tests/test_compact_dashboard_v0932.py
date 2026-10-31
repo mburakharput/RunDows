@@ -41,3 +41,8 @@ def test_quick_actions_replace_redundant_status_cards():
 
 def test_no_operations_have_clear_summary():
     assert "summary='Henüz işlem yapılmadı.'" in SOURCE
+
+def test_active_operation_is_visible_without_expanding_table():
+    assert "if item.state in ('running','cancelling')" in SOURCE
+    assert 'summary=f"{active.name} · {active.stage}{progress}  |  {summary}"' in SOURCE
+    assert "self.operation_summary.setToolTip(summary)" in SOURCE
