@@ -65,10 +65,14 @@ def test_microsoft_store_search_runs_in_windows_branch():
     assert 'msstore' not in ast.unparse(win_if.orelse)
 
 
-def test_qt_navigation_and_theme_offscreen():
+def test_qt_navigation_and_theme_offscreen(monkeypatch):
     pytest.importorskip('PySide6')
     from PySide6.QtWidgets import QApplication
     from main import Main
+    # UI-only test: background icon/network timers must not outlive the window.
+    monkeypatch.setattr(Main, "auto_fetch_icons", lambda self: None)
+    monkeypatch.setattr(Main, "queue_logos", lambda self, entries: None)
+    monkeypatch.setattr(Main, "start_dynamic_logos", lambda self: None)
     app=QApplication.instance() or QApplication([])
     win=Main()
     try:
