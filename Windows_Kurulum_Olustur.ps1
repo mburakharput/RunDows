@@ -66,7 +66,20 @@ $locations = @(
 )
 $iscc = $locations | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 bulunamadi. https://jrsoftware.org/isinfo.php adresinden kurun.' }
-& $iscc "/DAppVersion=$version" 'installer\rundows.iss'
+# Paketleme Merkezi may supply a temporary, reviewed .iss under installer/.
+# Reject paths outside installer/; keep the permanent .iss unchanged.
+$setupPath = Join-Path $PSScriptRoot 'installer\rundows.iss'
+if ($env:PM_INNO_SETUP_SCRIPT) {
+  $candidate = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot $env:PM_INNO_SETUP_SCRIPT))
+  $installerDirectory = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'installer'))
+  if ([System.IO.Path]::GetExtension($candidate) -ine '.iss' -or
+      [System.IO.Path]::GetDirectoryName($candidate) -ine $installerDirectory -or
+      -not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+    throw 'Gecersiz PM_INNO_SETUP_SCRIPT: dosya installer klasorunde mevcut .iss olmali.'
+  }
+  $setupPath = $candidate
+}
+& $iscc "/DAppVersion=$version" $setupPath
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup derlemesi basarisiz.' }
 $setupFile = Join-Path $PSScriptRoot "output\RunDows-$version-Setup-x64.exe"
 if (-not (Test-Path -LiteralPath $setupFile -PathType Leaf)) { throw 'Inno Setup tamamlandi ama kurulum EXE dosyasi bulunamadi.' }
