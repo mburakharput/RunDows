@@ -1,0 +1,53 @@
+name: RunDows | Windows installer -> private artifact
+
+# Manual only. No publish, release creation, or public source upload.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Must match main.py and release-config.json'
+        required: true
+        default: '0.9.31'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rundows-windows-installer
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout private sources
+        uses: actions/checkout@v4
+      - name: Check requested release version
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $configured = (Get-Content release-config.json -Raw | ConvertFrom-Json).version
+          $source = Get-Content main.py -Raw -Encoding UTF8
+          $match = [regex]::Match($source, '(?m)^APP_VERSION\s*=\s*["'']([^"'']+)["'']')
+          if (-not $match.Success -or $env:REQUESTED_VERSION -ne $configured -or $match.Groups[1].Value -ne $configured) {
+            throw "Requested version, release-config.json and main.py must match."
+          }
+      - name: Build with the same verified Windows packaging script
+        shell: pwsh
+        run: ./Windows_Kurulum_Olustur.ps1
+      - name: Generate SHA256
+        shell: pwsh
+        run: |
+          $file = Get-Item "output\RunDows-${{ inputs.version }}-Setup-x64.exe"
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($file.Name)" | Set-Content -Encoding ascii 'output\SHA256SUMS.txt'
+      - name: Store private build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RunDows-${{ inputs.version }}-Setup-x64
+          path: |
+            output/*.exe
+            output/SHA256SUMS.txt
+          if-no-files-found: error

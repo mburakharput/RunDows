@@ -1,0 +1,7 @@
+{
+  "version": "0.9.31",
+  "repository": "mburakharput/uygulama-guncellemeleri",
+  "asset_prefix": "RunDows",
+  "tag_prefix": "RunDows-v",
+  "signing_public_key": "3caba05bf5756fda0b8bc2ffe7b23c8087521dcfda67ce465d45cc6fd371c008"
+}
