@@ -9,9 +9,9 @@ MAIN=(ROOT/"main.py").read_text(encoding="utf-8")
 
 
 def test_driver_discovery_is_read_only_and_wired_to_ui():
-    import driver_update_discovery as mod
+    from rundows.services.drivers import discovery as mod
     ast.parse(MAIN)
-    code=(ROOT/"driver_update_discovery.py").read_text(encoding="utf-8")
+    code=(ROOT/"rundows/services/drivers/discovery.py").read_text(encoding="utf-8")
     assert "IsInstalled=0 and IsHidden=0 and Type='Driver'" in code
     assert "UpdateDownloader" not in code and "UpdateInstaller" not in code
     assert "button('Windows Update adaylarını ara',self.search_selected_driver_updates)" in MAIN
@@ -20,7 +20,7 @@ def test_driver_discovery_is_read_only_and_wired_to_ui():
 
 
 def test_only_exact_hardware_ids_match():
-    from driver_update_discovery import match_driver_candidates
+    from rundows.services.drivers.discovery import match_driver_candidates
     device={"hardware_ids":r"PCI\VEN_8086&DEV_1234" + "\n" + r"PCI\VEN_8086&DEV_ABCD"}
     items=[
         {"hardware_id":r"PCI\VEN_8086&DEV_1234","title":"A","version":"1"},
@@ -34,7 +34,7 @@ def test_only_exact_hardware_ids_match():
 
 
 def test_discovery_failure_is_not_silent():
-    import driver_update_discovery as mod
+    from rundows.services.drivers import discovery as mod
     class Fake:
         returncode=1
         stderr="Windows Update service unavailable"

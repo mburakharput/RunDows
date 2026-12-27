@@ -27,7 +27,7 @@ def test_signed_manifest_rejects_non_ascii_digits(tmp_path, monkeypatch, version
         uv.verify_installer(installer, manifest, signature)
 
 def test_updater_version_parser_rejects_unicode_digits():
-    from self_update import version_tuple
+    from rundows.updater.self_update import version_tuple
     for version in ("٠.9.32", "０.9.32", "0.۹.32"):
         with pytest.raises(uv.UnsafeUpdate):
             version_tuple(version)

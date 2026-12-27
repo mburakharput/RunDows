@@ -25,9 +25,9 @@
 ## Öne Çıkan Özellikler
 
 - **Program Kurulum & Güncelleme Merkezi:** Kurulu yazılımları tarama, canlı filtreleme, toplu güncelleme ve işlem kilidi ile güvenli kuyruk yönetimi.
-- **Sürücü Keşfi & Yedekleme:** Donanım/OEM sürücü taraması (`oem_driver_discovery.py`, `driver_update_discovery.py`) ve işlem öncesi güvenli sürücü yedeği (`driver_backup.py`).
-- **İşlem Merkezi & Günlük:** Tüm kurulum, güncelleme ve bakım adımlarının canlı ilerleme takibi ve geçmiş kayıtları (`operation_center.py`, `history_utils.py`).
-- **Çoklu Dil & Modern Arayüz:** Türkçe/İngilizce dil desteği (`i18n.py`) ve program logoları (`logo_service.py`).
+- **Sürücü Keşfi & Yedekleme:** Donanım/OEM sürücü taraması (`rundows/services/drivers/oem.py`, `rundows/services/drivers/discovery.py`) ve işlem öncesi güvenli sürücü yedeği (`rundows/services/drivers/backup.py`).
+- **İşlem Merkezi & Günlük:** Tüm kurulum, güncelleme ve bakım adımlarının canlı ilerleme takibi ve geçmiş kayıtları (`rundows/operations/center.py`, `rundows/utils/history.py`).
+- **Çoklu Dil & Modern Arayüz:** Türkçe/İngilizce dil desteği (`rundows/localization/i18n.py`) ve program logoları (`rundows/utils/logo.py`).
 - **İmzalı Güncelleme Güvenliği:** Uygulama içi RunDows güncellemeleri Ed25519 dijital imza ve SHA-256 bütünlük doğrulamasıyla çalışır.
 
 ---
@@ -53,17 +53,24 @@ py -m pytest -q tests
 
 ```text
 RunDows/
-├── main.py                      # Ana uygulama giriş noktası
-├── operation_center.py          # Canlı işlem ve görev kuyruğu merkezi
-├── driver_backup.py             # Windows sürücü yedekleme modülü
-├── driver_update_discovery.py   # Sürücü güncelleme keşfi
-├── oem_driver_discovery.py      # OEM üretici sürücü algılama
-├── device_presentation.py       # Donanım ve cihaz ayrıntı sunumu
-├── cleanup_utils.py             # Geçici dosya ve bakım temizliği
-├── logo_service.py              # Uygulama logo servisi
-├── i18n.py                      # Çoklu dil desteği
-├── installer/                   # Kurulum paketi yapılandırmaları
-└── Windows_Kurulum_Olustur.ps1  # Windows kurulum oluşturucu
+├── main.py
+├── rundows/
+│   ├── core/
+│   ├── localization/
+│   ├── operations/
+│   ├── services/
+│   ├── ui/
+│   ├── updater/
+│   ├── utils/
+│   └── workers/
+├── scripts/build/
+├── release_tools/
+├── installer/
+├── assets/
+├── docs/
+├── tests/
+├── build-windows.ps1
+└── Windows_Kurulum_Olustur.ps1
 ```
 
 ---

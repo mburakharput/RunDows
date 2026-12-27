@@ -78,9 +78,9 @@ try {
     $configText = $configuration | ConvertTo-Json -Depth 15
     [System.IO.File]::WriteAllText($releaseFile,$configText,[System.Text.UTF8Encoding]::new($false))
 
-    & $venvPython (Join-Path $projectRoot 'build_icon.py')
+    & $venvPython (Join-Path $projectRoot 'scripts/build/icon.py')
     if ($LASTEXITCODE -ne 0) { throw 'Windows uygulama simgesi üretilemedi.' }
-    & $venvPython (Join-Path $projectRoot 'build_version_info.py')
+    & $venvPython (Join-Path $projectRoot 'scripts/build/version_info.py')
     if ($LASTEXITCODE -ne 0) { throw 'Windows EXE sürüm kaynak dosyası üretilemedi.' }
     $icon = Join-Path $projectRoot 'build\rundows.ico'
     $versionResource = Join-Path $projectRoot 'build\version_info.txt'

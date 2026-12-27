@@ -8,5 +8,5 @@ def test_one_logo_in_installed_name():
     assert "self.catalog.setCellWidget(i,1,ico)" not in text
 
 def test_registry_icon_is_collected():
-    text=(Path(__file__).resolve().parents[1]/'services.py').read_text(encoding='utf-8')
-    assert "'display_icon':read(sub,'DisplayIcon')" in text
+    text=(Path(__file__).resolve().parents[1]/'rundows/services/inventory/registry.py').read_text(encoding='utf-8')
+    assert "'display_icon':read(sub,'DisplayIcon')" in text.replace(' ', '')

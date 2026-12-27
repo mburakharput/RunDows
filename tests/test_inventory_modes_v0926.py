@@ -11,7 +11,7 @@ def test_installer_has_three_distinct_modes():
     assert 'def render_installed_inventory' in code
 
 def test_inventory_collects_registry_and_store():
-    code = (ROOT / 'services.py').read_text(encoding='utf-8')
+    code = (ROOT / 'rundows/services/inventory/registry.py').read_text(encoding='utf-8')
     for marker in ('HKEY_LOCAL_MACHINE','HKEY_CURRENT_USER','WOW6432Node','Get-AppxPackage','DisplayName','DisplayVersion'):
         assert marker in code
     ast.parse(code)

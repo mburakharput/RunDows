@@ -15,7 +15,7 @@ def test_builder_requires_version_and_validates_before_work():
 def test_builder_stamps_app_and_windows_product_versions():
     assert "'main.py'" in SCRIPT
     assert "'release-config.json'" in SCRIPT
-    assert "'build_version_info.py'" in SCRIPT
+    assert "'scripts/build/version_info.py'" in SCRIPT
     assert '--version-file $versionResource' in SCRIPT
     assert 'VersionInfo' in SCRIPT
     assert 'ProductVersion' in SCRIPT

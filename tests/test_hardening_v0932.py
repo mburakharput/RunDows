@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from unittest.mock import patch
 
-import device_presentation
+from rundows.utils import device as device_presentation
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / "main.py").read_text(encoding="utf-8")
@@ -82,7 +82,7 @@ def test_shutdown_refuses_to_destroy_live_threads():
 
 
 def test_safe_shutdown_message_is_localized():
-    from i18n import translate
+    from rundows.localization.i18n import translate
     assert translate("İşlem devam ediyor", "en") == "Operation in progress"
     assert "cannot close" in translate(
         "Devam eden işlemler bitmeden RunDows kapatılamaz. İşlem tamamlanınca tekrar deneyin.", "en")

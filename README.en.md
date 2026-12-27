@@ -25,9 +25,9 @@
 ## Key Features
 
 - **Software Installation & Update Center:** Scan installed software, filter results in real time, perform batch updates, and manage queues securely with operation locking.
-- **Driver Discovery & Backup:** Hardware/OEM driver scanning (`oem_driver_discovery.py`, `driver_update_discovery.py`) and secure driver backups before operations (`driver_backup.py`).
-- **Operation Center & History:** Live progress tracking and historical records for all installation, update, and maintenance steps (`operation_center.py`, `history_utils.py`).
-- **Multilingual & Modern Interface:** Turkish and English language support (`i18n.py`) and application logos (`logo_service.py`).
+- **Driver Discovery & Backup:** Hardware/OEM driver scanning (`rundows/services/drivers/oem.py`, `rundows/services/drivers/discovery.py`) and secure driver backups before operations (`rundows/services/drivers/backup.py`).
+- **Operation Center & History:** Live progress tracking and historical records for all installation, update, and maintenance steps (`rundows/operations/center.py`, `rundows/utils/history.py`).
+- **Multilingual & Modern Interface:** Turkish and English language support (`rundows/localization/i18n.py`) and application logos (`rundows/utils/logo.py`).
 - **Signed Update Security:** RunDows in-app updates use Ed25519 digital signatures and SHA-256 integrity verification.
 
 ---
@@ -53,17 +53,24 @@ py -m pytest -q tests
 
 ```text
 RunDows/
-├── main.py                      # Main application entry point
-├── operation_center.py          # Live operation and task queue center
-├── driver_backup.py             # Windows driver backup module
-├── driver_update_discovery.py   # Driver update discovery
-├── oem_driver_discovery.py      # OEM driver detection
-├── device_presentation.py       # Hardware and device detail presentation
-├── cleanup_utils.py             # Temporary file cleanup and maintenance
-├── logo_service.py              # Application logo service
-├── i18n.py                      # Multilingual support
-├── installer/                   # Installer configurations
-└── Windows_Kurulum_Olustur.ps1  # Windows installer builder
+├── main.py
+├── rundows/
+│   ├── core/
+│   ├── localization/
+│   ├── operations/
+│   ├── services/
+│   ├── ui/
+│   ├── updater/
+│   ├── utils/
+│   └── workers/
+├── scripts/build/
+├── release_tools/
+├── installer/
+├── assets/
+├── docs/
+├── tests/
+├── build-windows.ps1
+└── Windows_Kurulum_Olustur.ps1
 ```
 
 ---

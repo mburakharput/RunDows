@@ -17,7 +17,7 @@ def test_manual_workflow_reuses_verified_local_build():
 def test_release_config_matches_source_and_trusted_verifier():
     cfg=json.loads((ROOT/"release-config.json").read_text(encoding="utf-8"))
     source=(ROOT/"main.py").read_text(encoding="utf-8")
-    verifier=(ROOT/"update_verification.py").read_text(encoding="utf-8")
+    verifier=(ROOT/"rundows/updater/verification.py").read_text(encoding="utf-8")
     match=re.search(r'^APP_VERSION\s*=\s*["\']([^"\']+)["\']',source,re.M)
     assert match and match.group(1)==cfg["version"]
     assert cfg["repository"]=="mburakharput/uygulama-guncellemeleri"

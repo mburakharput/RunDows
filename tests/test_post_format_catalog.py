@@ -8,7 +8,7 @@ catalog=next(n for n in TREE.body if isinstance(n,ast.Assign) and any(isinstance
 items=ast.literal_eval(catalog.value)
 
 def test_recommended_packages_have_unique_valid_winget_ids():
-    from services import PKG
+    from rundows.services import PKG
     ids=[item[2] for item in items]
     assert len(ids)==len(set(ids))
     assert all(len(item)==4 and PKG.fullmatch(item[2]) for item in items)

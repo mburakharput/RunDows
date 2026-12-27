@@ -14,7 +14,7 @@ def test_upgrade_panel_keeps_technical_log_hidden_by_default():
     assert "self.upgrade_activity.append('SONUÇ: '" in MAIN
 
 def test_upgrade_event_recognition_and_no_fake_transfer_percent():
-    from upgrade_feedback import upgrade_event, visible_download_progress
+    from rundows.operations.upgrade_feedback import upgrade_event, visible_download_progress
     assert upgrade_event("Downloading https://example.com/installer.msi")[0]=="download"
     assert upgrade_event("Successfully verified installer hash")[0]=="verify"
     assert upgrade_event("Starting package install...")[0]=="install"

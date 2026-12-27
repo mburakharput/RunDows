@@ -6,7 +6,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT/"main.py").read_text(encoding="utf-8")
-SCRIPT = (ROOT/"windows_update_driver_install.py").read_text(encoding="utf-8")
+SCRIPT = (ROOT/"rundows/services/drivers/windows_update.py").read_text(encoding="utf-8")
 
 UPDATE_ID = "12345678-1234-1234-1234-123456789abc"
 DEVICE = {
@@ -37,20 +37,20 @@ def test_gui_requires_selection_and_explicit_install_approval():
     {**CANDIDATE, "hardware_id":r"PCI\VEN_8086&DEV_12345"},
 ])
 def test_reject_invalid_or_wrong_driver_before_side_effects(bad):
-    from windows_update_driver_install import check_update_request
+    from rundows.services.drivers.windows_update import check_update_request
     with pytest.raises(ValueError):
         check_update_request(DEVICE,bad)
 
 
 def test_hardware_identity_normalizes_case():
-    from windows_update_driver_install import check_update_request
+    from rundows.services.drivers.windows_update import check_update_request
     request=check_update_request(DEVICE,{**CANDIDATE,"hardware_id":CANDIDATE["hardware_id"].lower()})
     assert request["revision"]==3
     assert request["update_id"]==UPDATE_ID
 
 
 def test_backup_failure_blocks_network_and_install(tmp_path):
-    import windows_update_driver_install as mod
+    from rundows.services.drivers import windows_update as mod
     folder=tmp_path/"backup"
     with patch.object(mod.sys,"platform","win32"), \
          patch.object(mod,"device_inventory",return_value=[DEVICE]), \
@@ -62,7 +62,7 @@ def test_backup_failure_blocks_network_and_install(tmp_path):
 
 
 def test_successful_wua_result_is_not_claimed_as_verified_version(tmp_path):
-    import windows_update_driver_install as mod
+    from rundows.services.drivers import windows_update as mod
     def backup(folder):
         folder.mkdir(parents=True)
         (folder/"saved.inf").write_text("[Version]")
@@ -78,7 +78,7 @@ def test_successful_wua_result_is_not_claimed_as_verified_version(tmp_path):
 
 
 def test_malformed_wua_result_is_rejected_not_success():
-    import windows_update_driver_install as mod
+    from rundows.services.drivers import windows_update as mod
     class Fake:
         returncode=0
         stdout='{"result":2,"item_result":2,"update_id":"not-selected"}'

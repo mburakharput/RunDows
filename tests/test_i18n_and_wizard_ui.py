@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 SRC=(ROOT/'main.py').read_text(encoding='utf-8')
-I18N=(ROOT/'i18n.py').read_text(encoding='utf-8')
+I18N=(ROOT/'rundows/localization/i18n.py').read_text(encoding='utf-8')
 TREE=ast.parse(SRC)
 
 def method(name):
@@ -54,7 +54,7 @@ def test_runtime_translation_handles_changed_labels_and_input_hints():
 
 def test_other_module_translations_are_present():
     from importlib.util import spec_from_file_location, module_from_spec
-    spec=spec_from_file_location("rundows_i18n",ROOT/"i18n.py")
+    spec=spec_from_file_location("rundows_i18n",ROOT/"rundows/localization/i18n.py")
     module=module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.translate("Donanımı tara / yenile","en")=="Scan / refresh hardware"
@@ -63,7 +63,7 @@ def test_other_module_translations_are_present():
 
 def test_sidebar_padding_and_live_installer_filter_translations():
     from importlib.util import spec_from_file_location, module_from_spec
-    spec=spec_from_file_location("rundows_i18n2",ROOT/"i18n.py")
+    spec=spec_from_file_location("rundows_i18n2",ROOT/"rundows/localization/i18n.py")
     module=module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.translate("   Ana Sayfa","en")=="   Home"
@@ -74,7 +74,7 @@ def test_sidebar_padding_and_live_installer_filter_translations():
 
 def test_translation_of_real_world_screenshot_cases():
     from importlib.util import spec_from_file_location, module_from_spec
-    spec=spec_from_file_location("rundows_i18n_cases",ROOT/"i18n.py")
+    spec=spec_from_file_location("rundows_i18n_cases",ROOT/"rundows/localization/i18n.py")
     mod=module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.translate("01  Sistem kontrolü","en")=="01  System check"
@@ -96,7 +96,7 @@ def test_dynamic_catalog_driver_text_localized():
     assert "self.device_details.setPlaceholderText(translate(" in main
     assert "self.findChildren(QTextEdit)" in method("apply_language")
     from importlib.util import spec_from_file_location,module_from_spec
-    spec=spec_from_file_location("i18n_last",ROOT/"i18n.py")
+    spec=spec_from_file_location("i18n_last",ROOT/"rundows/localization/i18n.py")
     module=module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.translate("Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.","en").startswith("Review hardware")
@@ -105,7 +105,7 @@ def test_dynamic_catalog_driver_text_localized():
 
 def test_dashboard_last_checked_message_uses_selected_language():
     from importlib.util import spec_from_file_location,module_from_spec
-    spec=spec_from_file_location("rundows_dashboard_i18n",ROOT/"i18n.py")
+    spec=spec_from_file_location("rundows_dashboard_i18n",ROOT/"rundows/localization/i18n.py")
     module=module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.translate("Son kontrol: ","en")=="Last checked: "

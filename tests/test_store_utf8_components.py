@@ -2,7 +2,7 @@
 from pathlib import Path
 from rundows.services import display_installed_name, readable_system_package_name
 
-CODE=(Path(__file__).resolve().parents[1]/'services.py').read_text(encoding='utf-8')
+CODE=(Path(__file__).resolve().parents[1]/'rundows/services/inventory/registry.py').read_text(encoding='utf-8')
 
 def test_known_microsoft_component_gets_readable_component_label():
     item={'name':'Microsoft.Windows.CloudExperienceHost','source':'Microsoft Store / Appx'}

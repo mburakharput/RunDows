@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'Windows_Kurulum_Olustur.ps1').read_text(encoding='utf-8')
 SETUP=(ROOT/'installer'/'rundows.iss').read_text(encoding='utf-8')
-ICON=(ROOT/'build_icon.py').read_text(encoding='utf-8')
+ICON=(ROOT/'scripts/build/icon.py').read_text(encoding='utf-8')
 
 def test_icon_is_generated_from_original_svg():
     assert "SOURCE=ROOT/'assets'/'rundows.svg'" in ICON
@@ -13,7 +13,7 @@ def test_icon_is_generated_from_original_svg():
     assert "format='ICO'" in ICON
 
 def test_both_executables_receive_icon():
-    assert '& $exe build_icon.py' in BUILD
+    assert "& $exe (Join-Path $PSScriptRoot 'scripts/build/icon.py')" in BUILD
     assert '--icon $iconFile' in BUILD
     assert "SetupIconFile=..\\build\\rundows.ico" in SETUP
     assert 'pillow' in BUILD

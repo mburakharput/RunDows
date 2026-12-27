@@ -28,7 +28,7 @@ def candidate_files(tmp_path):
 
 
 def test_unmatched_inf_is_rejected_before_signature_check(candidate_files):
-    import driver_update_workflow as workflow
+    from rundows.services.drivers import workflow as workflow
     inf,device=candidate_files
     device["hardware_ids"]=r"PCI\VEN_1234&DEV_9999"
     device["instance_id"]=r"PCI\VEN_1234&DEV_9999"
@@ -38,7 +38,7 @@ def test_unmatched_inf_is_rejected_before_signature_check(candidate_files):
 
 
 def test_unsigned_catalog_is_rejected(candidate_files):
-    import driver_update_workflow as workflow
+    from rundows.services.drivers import workflow as workflow
     inf,device=candidate_files
     with patch.object(workflow.sys,"platform","win32"):
         with pytest.raises(ValueError,match="imzası"):
@@ -46,7 +46,7 @@ def test_unsigned_catalog_is_rejected(candidate_files):
 
 
 def test_valid_candidate_reports_evidence_without_installing(candidate_files):
-    import driver_update_workflow as workflow
+    from rundows.services.drivers import workflow as workflow
     inf,device=candidate_files
     with patch.object(workflow.sys,"platform","win32"),patch.object(workflow,"install_matched_inf") as install:
         record=workflow.inspect_candidate(inf,device,signature_checker=lambda _:True)
@@ -56,7 +56,7 @@ def test_valid_candidate_reports_evidence_without_installing(candidate_files):
 
 
 def test_backup_failure_never_reaches_driver_install(candidate_files,tmp_path):
-    import driver_update_workflow as workflow
+    from rundows.services.drivers import workflow as workflow
     inf,device=candidate_files
     with patch.object(workflow.sys,"platform","win32"):
         candidate=workflow.inspect_candidate(inf,device,signature_checker=lambda _:True)
@@ -70,7 +70,7 @@ def test_backup_failure_never_reaches_driver_install(candidate_files,tmp_path):
 
 
 def test_catalog_must_be_referenced_by_inf(candidate_files):
-    import driver_update_workflow as workflow
+    from rundows.services.drivers import workflow as workflow
     inf,device=candidate_files
     inf.write_text(inf.read_text().replace("CatalogFile=driver.cat", "CatalogFile=absent.cat"))
     with patch.object(workflow.sys,"platform","win32"):
@@ -79,7 +79,7 @@ def test_catalog_must_be_referenced_by_inf(candidate_files):
 
 
 def test_hardware_id_prefix_collision_is_not_a_match(candidate_files):
-    import driver_update_workflow as workflow
+    from rundows.services.drivers import workflow as workflow
     inf,device=candidate_files
     device["hardware_ids"]=r"PCI\VEN_8086&DEV_12345"
     device["instance_id"]=r"PCI\VEN_8086&DEV_12345"
@@ -89,7 +89,7 @@ def test_hardware_id_prefix_collision_is_not_a_match(candidate_files):
 
 
 def test_inf_catalog_parser_ignores_other_sections_and_comments():
-    from driver_update_workflow import parse_inf_catalog_names
+    from rundows.services.drivers.workflow import parse_inf_catalog_names
     sample = (
         "; header comment\\n[Version]\\n"
         "Signature=\"$WINDOWS NT$\"\\n"
@@ -101,12 +101,12 @@ def test_inf_catalog_parser_ignores_other_sections_and_comments():
 
 
 def test_inf_catalog_parser_requires_version_section():
-    from driver_update_workflow import parse_inf_catalog_names
+    from rundows.services.drivers.workflow import parse_inf_catalog_names
     assert parse_inf_catalog_names("[Manufacturer]\\nCatalogFile=driver.cat\\n") == []
 
 
 def test_driver_result_distinguishes_command_success_from_version_change(candidate_files,tmp_path):
-    import driver_update_workflow as workflow
+    from rundows.services.drivers import workflow as workflow
     inf,device=candidate_files
     target=tmp_path/"backup"
     def mock_backup(folder):

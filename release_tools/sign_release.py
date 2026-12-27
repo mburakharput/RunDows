@@ -14,7 +14,7 @@ from pathlib import Path
 from nacl.signing import SigningKey, VerifyKey
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from update_verification import safe_installer_name
+from rundows.updater.verification import safe_installer_name
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "release-config.json"

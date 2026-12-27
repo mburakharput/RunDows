@@ -3,7 +3,7 @@ from pathlib import Path
 from rundows.services import display_installed_name, uninstall_spec
 import pytest
 
-CODE=(Path(__file__).resolve().parents[1]/'services.py').read_text(encoding='utf-8')
+CODE=(Path(__file__).resolve().parents[1]/'rundows/services/inventory/registry.py').read_text(encoding='utf-8')
 
 
 def test_native_start_menu_friendly_name_preferred():

@@ -2,7 +2,7 @@
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'Windows_Kurulum_Olustur.ps1').read_text(encoding='utf-8')
-META=(ROOT/'build_version_info.py').read_text(encoding='utf-8')
+META=(ROOT/'scripts/build/version_info.py').read_text(encoding='utf-8')
 ISS=(ROOT/'installer'/'rundows.iss').read_text(encoding='utf-8')
 
 def test_exe_version_metadata_uses_release_config_and_publisher():
@@ -14,7 +14,7 @@ def test_exe_version_metadata_uses_release_config_and_publisher():
     assert 'VarFileInfo(' in META
 
 def test_pyinstaller_embeds_version_information():
-    assert '& $exe build_version_info.py' in BUILD
+    assert "& $exe (Join-Path $PSScriptRoot 'scripts/build/version_info.py')" in BUILD
     assert '--version-file $versionFile' in BUILD
     assert 'Test-Path -LiteralPath $versionFile -PathType Leaf' in BUILD
 

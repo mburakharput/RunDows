@@ -31,7 +31,7 @@ def test_cancelled_install_reported_and_logged():
     code=method('install_finished')
     assert 'self.installer_worker.abort' in code
     assert 'operation_result(success,failure,aborted,self.language)' in code
-    from operation_feedback import operation_result
+    from rundows.operations.feedback import operation_result
     assert operation_result(0,0,True,'tr').startswith('Durduruldu')
     assert "'cancelled':aborted" in code
 

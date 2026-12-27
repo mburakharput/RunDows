@@ -23,12 +23,12 @@ def test_bulk_ui_selection_and_consent():
     assert "'_all_driver_install_worker'" in MAIN
 
 def test_batch_scan_queries_windows_update_once_and_labels_unknown():
-    import driver_update_discovery as discovery
+    from rundows.services.drivers import discovery as discovery
     searches=[]
     def fake_search(device):
         searches.append(device)
         return [UPDATE1]
-    with patch("driver_update_discovery.device_inventory",return_value=[dict(DEVICE1),dict(DEVICE2)]), \
+    with patch("rundows.services.drivers.discovery.device_inventory",return_value=[dict(DEVICE1),dict(DEVICE2)]), \
          patch.object(discovery,"installed_driver_versions",return_value={
              DEVICE1["instance_id"].casefold():"1.0"}), \
          patch.object(discovery,"windows_update_driver_candidates",side_effect=fake_search):
@@ -42,14 +42,14 @@ def test_batch_scan_queries_windows_update_once_and_labels_unknown():
     assert "üreticiyi kontrol" in result["rows"][1]["status"]
 
 def test_bulk_rejects_duplicate_device_before_backup(tmp_path):
-    import windows_update_driver_install as mod
+    from rundows.services.drivers import windows_update as mod
     with patch.object(mod.sys,"platform","win32"),patch.object(mod,"export_drivers") as backup:
         with pytest.raises(ValueError,match="birden fazla"):
             mod.install_confirmed_wua_batch([(DEVICE1,UPDATE1),(DEVICE1,UPDATE1)],tmp_path/"backup")
         backup.assert_not_called()
 
 def test_bulk_backup_failure_prevents_every_install(tmp_path):
-    import windows_update_driver_install as mod
+    from rundows.services.drivers import windows_update as mod
     with patch.object(mod.sys,"platform","win32"), \
          patch.object(mod,"device_inventory",return_value=[DEVICE1]), \
          patch.object(mod,"export_drivers",side_effect=OSError("backup failed")), \
@@ -59,7 +59,7 @@ def test_bulk_backup_failure_prevents_every_install(tmp_path):
         install.assert_not_called()
 
 def test_bulk_stops_remaining_updates_after_reboot_required(tmp_path):
-    import windows_update_driver_install as mod
+    from rundows.services.drivers import windows_update as mod
     def backup(folder):
         folder.mkdir(parents=True)
         (folder/"saved.inf").write_text("[Version]")

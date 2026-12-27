@@ -6,7 +6,7 @@ from rundows.operations.feedback import operation_result, safe_failure_detail, i
 from rundows.operations.upgrade_feedback import upgrade_event, format_upgrade_event, visible_download_progress
 from rundows.operations.center import OperationCenter, redact, state_label
 from rundows.operations.queue import OperationQueue
-from device_presentation import format_device_details
+from rundows.utils.device import format_device_details
 import csv
 import zipfile
 import re
@@ -535,7 +535,7 @@ class SelfUpdateWorker(QThread):
         self.update = update
     def run(self):
         try:
-            from self_update import find_update, download_verified
+            from rundows.updater.self_update import find_update, download_verified
             if self.update is None:
                 self.finished_check.emit(find_update(self.current), "")
             else:
@@ -3261,7 +3261,7 @@ class Main(QMainWindow):
         if not hasattr(self,'history_table'):return
         query=self.history_search.text().strip().casefold() if hasattr(self,'history_search') else ''
         state=self.history_filter.currentIndex() if hasattr(self,'history_filter') else 0
-        from history_utils import filter_events
+        from rundows.utils.history import filter_events
         self.visible_history=filter_events(load_events(),query,state)
         table=self.history_table;table.setRowCount(0)
         for entry in self.visible_history:
@@ -3275,7 +3275,7 @@ class Main(QMainWindow):
         dest,_=QFileDialog.getSaveFileName(self,'İşlem geçmişini dışa aktar',str(Path.home()/'RunDows-islem-gecmisi.csv'),'CSV (*.csv)')
         if not dest:return
         try:
-            from history_utils import export_events_csv
+            from rundows.utils.history import export_events_csv
             export_events_csv(Path(dest),self.visible_history)
             QMessageBox.information(self,'Dışa aktarıldı',f'{len(self.visible_history)} kayıt kaydedildi.')
         except OSError as exc:QMessageBox.warning(self,'Dışa aktarma hatası',str(exc))
@@ -3480,7 +3480,7 @@ class Main(QMainWindow):
         if result is None:
             QMessageBox.warning(self,'RunDows','İndirilen güncelleme bulunamadı.')
             return
-        from update_verification import verify_installer
+        from rundows.updater.verification import verify_installer
         import shutil
         installer=Path(result['installer'])
         version=result['update']['version']

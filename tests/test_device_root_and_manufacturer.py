@@ -31,7 +31,7 @@ def test_existing_manufacturer_not_overwritten():
 
 
 def test_scan_uses_single_bulk_query_without_per_device_property_lookup():
-    source=__import__('pathlib').Path(__file__).resolve().parents[1].joinpath('services.py').read_text(encoding='utf-8')
+    source=__import__('pathlib').Path(__file__).resolve().parents[1].joinpath('rundows/services/drivers/devices.py').read_text(encoding='utf-8')
     block=source.split('def enrich_devices_from_powershell(devices):',1)[1].split('def device_inventory():',1)[0]
     assert 'Get-PnpDevice | Select-Object' in block
     assert 'Get-PnpDeviceProperty' not in block

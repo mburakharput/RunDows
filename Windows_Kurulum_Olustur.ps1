@@ -39,11 +39,11 @@ if (-not $SkipTests) {
   & $exe -m pytest tests -q
   if ($LASTEXITCODE -ne 0) { throw 'Testler basarisiz. Kurulum paketine devam edilmiyor.' }
 }
-& $exe build_icon.py
+& $exe (Join-Path $PSScriptRoot 'scripts/build/icon.py')
 if ($LASTEXITCODE -ne 0) { throw 'RunDows Windows simgesi olusturulamadi.' }
 $iconFile = Join-Path $PSScriptRoot 'build\rundows.ico'
 if (-not (Test-Path -LiteralPath $iconFile -PathType Leaf)) { throw 'Windows ICO dosyasi bulunamadi.' }
-& $exe build_version_info.py
+& $exe (Join-Path $PSScriptRoot 'scripts/build/version_info.py')
 if ($LASTEXITCODE -ne 0) { throw 'Windows surum ve yayinci bilgileri olusturulamadi.' }
 $versionFile = Join-Path $PSScriptRoot 'build\version_info.txt'
 if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) { throw 'Windows surum bilgisi dosyasi eksik.' }
