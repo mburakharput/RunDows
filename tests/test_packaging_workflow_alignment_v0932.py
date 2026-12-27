@@ -6,10 +6,14 @@ import re
 ROOT=Path(__file__).resolve().parents[1]
 
 def test_manual_workflow_reuses_verified_local_build():
-    workflow=(ROOT/".github/workflows/windows-installer.yml").read_text(encoding="utf-8")
+    workflow=(ROOT/".github/workflows/windows-build.yml").read_text(encoding="utf-8")
     assert "workflow_dispatch:" in workflow
-    assert "Windows_Kurulum_Olustur.ps1" in workflow
-    assert "Requested version, release-config.json and main.py must match." in workflow
+    assert "build-windows.ps1" in workflow
+    assert "-Version $env:REQUESTED_VERSION" in workflow
+    assert "windows-build.json" in workflow
+    assert "dist/" in workflow
+    assert "push:" not in workflow
+    assert "pull_request:" not in workflow
     assert "actions/upload-artifact@v4" in workflow
     assert "gh release create" not in workflow
     assert "PyInstaller --noconfirm" not in workflow

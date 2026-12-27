@@ -1,7 +1,8 @@
 ﻿$ErrorActionPreference = 'Stop'
-Set-Location -LiteralPath $PSScriptRoot
+$projectRoot = Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $projectRoot
 
-if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'main.py'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'main.py'))) {
     Write-Host 'main.py bulunamadi. Dosyalari ZIP icinden cikartip tekrar deneyin.' -ForegroundColor Red
     exit 1
 }
@@ -32,7 +33,7 @@ if ($LASTEXITCODE -ne 0) {
         Write-Host 'Kurulum iptal edildi.'
         exit 1
     }
-    & $python @pythonArgs -m pip install -r (Join-Path $PSScriptRoot 'requirements.txt')
+    & $python @pythonArgs -m pip install -r (Join-Path $projectRoot 'requirements.txt')
     if ($LASTEXITCODE -ne 0) {
         Write-Host 'Bagimlilik yuklemesi basarisiz.' -ForegroundColor Red
         exit 1
@@ -44,7 +45,7 @@ if ($env:QT_QPA_PLATFORM -eq 'offscreen') {
     Remove-Item Env:QT_QPA_PLATFORM
 }
 Write-Host 'RunDows baslatiliyor...' -ForegroundColor Cyan
-& $python @pythonArgs (Join-Path $PSScriptRoot 'main.py')
+& $python @pythonArgs (Join-Path $projectRoot 'main.py')
 if ($LASTEXITCODE -ne 0) {
     Write-Host "RunDows hata koduyla kapandi: $LASTEXITCODE" -ForegroundColor Red
     exit 1

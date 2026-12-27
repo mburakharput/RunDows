@@ -38,11 +38,11 @@ try {
         throw 'Python launcher bulunamadı. Windows üzerinde py -3 komutunu kurun.'
     }
     $python = '-3'
-    $detected = & py $python -c 'import sys; print(str(sys.version_info.major)+"."+str(sys.version_info.minor))'
+    $detected = & py $python -c 'import sys; print(str(sys.version_info.major)+chr(46)+str(sys.version_info.minor))'
     if ($LASTEXITCODE -ne 0) { throw 'Python 3 çalıştırılamadı.' }
     $venvPython = Join-Path $projectRoot '.venv-build\Scripts\python.exe'
     if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
-        $venvVersion = & $venvPython -c 'import sys; print(str(sys.version_info.major)+"."+str(sys.version_info.minor))'
+        $venvVersion = & $venvPython -c 'import sys; print(str(sys.version_info.major)+chr(46)+str(sys.version_info.minor))'
         if ($LASTEXITCODE -ne 0 -or ([string]$venvVersion).Trim() -ne ([string]$detected).Trim()) {
             throw 'Mevcut .venv-build farklı bir Python sürümü kullanıyor. Sanal ortamı yeniden oluşturun.'
         }
@@ -71,6 +71,7 @@ try {
     if (-not $match.Success) { throw 'main.py içinde APP_VERSION bulunamadı.' }
     $configuration = Get-Content -LiteralPath $releaseFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if (-not $configuration.version) { throw 'release-config.json içinde version alanı eksik.' }
+    if ($match.Groups[1].Value -ne [string]$configuration.version) { throw 'main.py ve release-config.json kaynak sürümleri uyuşmuyor.' }
     $stamped = $true
     $source = $source.Remove($match.Index,$match.Length).Insert($match.Index,('APP_VERSION = "' + $Version + '"'))
     [System.IO.File]::WriteAllText($mainFile,$source,[System.Text.UTF8Encoding]::new($false))

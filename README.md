@@ -40,7 +40,14 @@ cd RunDows
 py -m pip install -r requirements.txt
 py -3 main.py
 ```
-*(Alternatif olarak `RunDows_Baslat.bat` veya `RunDows_Baslat.ps1` ile başlatabilirsiniz.)*
+*(Alternatif olarak `Baslat.bat` ile başlatabilirsiniz.)*
+
+### Windows derleme (PackPilot)
+
+```powershell
+.\build-windows.ps1 -Version 0.9.31
+```
+Komut `dist/` içinde uygulamayı ve `windows-build.json` dosyasını oluşturur. Setup üretimi ve yayın yönetimi PackPilot üzerinden yapılır; mevcut Inno Setup şablonu bu komut tarafından çalıştırılmaz.
 
 ### Testleri Çalıştırma
 ```powershell
@@ -63,14 +70,16 @@ RunDows/
 │   ├── updater/
 │   ├── utils/
 │   └── workers/
-├── scripts/build/
+├── scripts/
+│   ├── launch.ps1
+│   └── build/
 ├── release_tools/
 ├── installer/
 ├── assets/
 ├── docs/
 ├── tests/
-├── build-windows.ps1
-└── Windows_Kurulum_Olustur.ps1
+├── Baslat.bat
+└── build-windows.ps1
 ```
 
 ---

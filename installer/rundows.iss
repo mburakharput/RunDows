@@ -32,7 +32,7 @@ UninstallDisplayIcon={app}\RunDows.exe
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Files]
-Source: "..\dist\RunDows\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\dist\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\build\rundows.ico"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\RunDows"; Filename: "{app}\RunDows.exe"; IconFilename: "{app}\rundows.ico"

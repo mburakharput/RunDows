@@ -1,7 +1,7 @@
 """Python build version probes must survive Windows PowerShell quote handling."""
 from pathlib import Path
 
-SCRIPT=(Path(__file__).resolve().parents[1]/'Windows_Kurulum_Olustur.ps1').read_text(encoding='utf-8')
+SCRIPT=(Path(__file__).resolve().parents[1]/'build-windows.ps1').read_text(encoding='utf-8')
 
 def test_version_probes_avoid_double_quoted_python_literals():
     command="import sys; print(str(sys.version_info.major)+chr(46)+str(sys.version_info.minor))"
@@ -10,4 +10,4 @@ def test_version_probes_avoid_double_quoted_python_literals():
 
 def test_default_python_three_still_used():
     assert "$python = '-3'" in SCRIPT
-    assert '& py $python -m venv .venv-build' in SCRIPT
+    assert "& py $python -m venv (Join-Path $projectRoot '.venv-build')" in SCRIPT

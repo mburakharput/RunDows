@@ -2,7 +2,7 @@
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-BUILD=(ROOT/'Windows_Kurulum_Olustur.ps1').read_text(encoding='utf-8')
+BUILD=(ROOT/'build-windows.ps1').read_text(encoding='utf-8')
 SETUP=(ROOT/'installer'/'rundows.iss').read_text(encoding='utf-8')
 ICON=(ROOT/'scripts/build/icon.py').read_text(encoding='utf-8')
 
@@ -12,9 +12,9 @@ def test_icon_is_generated_from_original_svg():
     assert 'QSvgRenderer(' in ICON
     assert "format='ICO'" in ICON
 
-def test_both_executables_receive_icon():
-    assert "& $exe (Join-Path $PSScriptRoot 'scripts/build/icon.py')" in BUILD
-    assert '--icon $iconFile' in BUILD
+def test_application_exe_and_retained_template_receive_icon():
+    assert "& $venvPython (Join-Path $projectRoot 'scripts/build/icon.py')" in BUILD
+    assert '--icon $icon' in BUILD
     assert "SetupIconFile=..\\build\\rundows.ico" in SETUP
     assert 'pillow' in BUILD
 

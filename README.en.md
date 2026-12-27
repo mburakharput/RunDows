@@ -40,7 +40,14 @@ cd RunDows
 py -m pip install -r requirements.txt
 py -3 main.py
 ```
-*(Alternatively, launch using `RunDows_Baslat.bat` or `RunDows_Baslat.ps1`.)*
+*(Alternatively, launch using `Baslat.bat`.)*
+
+### Windows build (PackPilot)
+
+```powershell
+.\build-windows.ps1 -Version 0.9.31
+```
+The script creates the application in `dist/` and writes `windows-build.json`. Setup creation and release management are handled by PackPilot; the retained Inno Setup template is not invoked by this command.
 
 ### Running Tests
 ```powershell
@@ -63,14 +70,16 @@ RunDows/
 │   ├── updater/
 │   ├── utils/
 │   └── workers/
-├── scripts/build/
+├── scripts/
+│   ├── launch.ps1
+│   └── build/
 ├── release_tools/
 ├── installer/
 ├── assets/
 ├── docs/
 ├── tests/
-├── build-windows.ps1
-└── Windows_Kurulum_Olustur.ps1
+├── Baslat.bat
+└── build-windows.ps1
 ```
 
 ---

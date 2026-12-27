@@ -1,0 +1,37 @@
+name: RunDows | Windows application build
+
+# Manual only. Setup packaging and publishing are handled separately by PackPilot.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Windows application version (e.g. 0.9.31)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rundows-windows-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+      - name: Build and test Windows application
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: ./build-windows.ps1 -Version $env:REQUESTED_VERSION
+      - name: Store application build artifact (not a Setup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: RunDows-${{ inputs.version }}-Windows-x64
+          path: |
+            dist/
+            windows-build.json
+          if-no-files-found: error

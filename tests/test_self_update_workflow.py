@@ -44,10 +44,10 @@ def test_no_update_when_release_not_newer():
         assert self_update.find_update("0.9.28") is None
 
 
-def test_builder_supports_per_user_inno_setup():
-    source = (ROOT / "Windows_Kurulum_Olustur.ps1").read_text(encoding="utf-8")
-    assert "LOCALAPPDATA" in source
-    assert "Inno Setup 6" in source
+def test_builder_leaves_setup_packaging_to_packpilot():
+    source = (ROOT / "build-windows.ps1").read_text(encoding="utf-8")
+    assert "ISCC.exe" not in source
+    assert "windows-build.json" in source
     assert "release-config.json" in source
 
 
