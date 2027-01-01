@@ -5,13 +5,18 @@ from rundows.core.constants import PKG
 from rundows.services.packages.toolchains import (
     ALLOWED_MANAGERS,
     TECHNOLOGY_FAMILIES,
+    build_step_command,
     build_toolchain_install_plan,
     detect_all_statuses,
     detect_item_status,
     filter_families,
+    is_already_installed_winget,
     is_installable,
+    is_windows_store_stub,
     iter_items,
+    resolve_executable,
     selected_winget_ids,
+    strip_ansi,
     subtech_coverage_summary,
 )
 from rundows.workers import ToolchainInstallWorker
@@ -96,3 +101,48 @@ def test_main_wires_toolchain_dialog_button_without_packpilot_label():
     assert 'ToolchainDialog' in source
     assert 'PackPilot Araçları' not in source
     assert 'PackPilotDialog' not in source
+
+
+def test_windows_store_python_stub_rejected():
+    stub = r'C:\Users\Test\AppData\Local\Microsoft\WindowsApps\python.exe'
+    real = r'C:\Users\Test\AppData\Local\Programs\Python\Python312\python.exe'
+    assert is_windows_store_stub(stub) is True
+    assert is_windows_store_stub(real) is False
+    item = {'id': 'py-312', 'winget_id': 'Python.Python.3.12', 'check_cmd': ('python',)}
+    assert detect_item_status(item, which=lambda _: stub) == 'missing'
+    assert detect_item_status(item, which=lambda _: real) == 'installed'
+
+
+def test_winget_already_installed_detection():
+    assert is_already_installed_winget(-1978335189) is True
+    assert is_already_installed_winget(-1978335135) is True
+    assert is_already_installed_winget(1, 'Found an existing package already installed.') is True
+    assert is_already_installed_winget(1, 'No available upgrade found.') is True
+    assert is_already_installed_winget(1, 'Network error') is False
+
+
+def test_strip_ansi_and_carriage_returns():
+    assert strip_ansi('\x1b[32mDone\x1b[0m\n') == 'Done'
+    assert strip_ansi('10%\r50%\r100%\r\n') == '100%'
+
+
+def test_build_step_command_rejects_missing_or_unsafe_batch(monkeypatch, tmp_path):
+    import pytest
+    fake_cmd = tmp_path / 'npm.cmd'
+    fake_cmd.write_text('@echo off\r\n', encoding='ascii')
+    monkeypatch.setattr(
+        'rundows.services.packages.toolchains.resolve_executable',
+        lambda name, env_path=None: str(fake_cmd) if name == 'npm.cmd' else None,
+    )
+    with pytest.raises(FileNotFoundError):
+        build_step_command(['missing-tool', '--version'])
+    with pytest.raises(ValueError, match='güvenli olmayan'):
+        build_step_command(['npm.cmd', 'install', '-g', 'pkg&whoami'])
+    wrapped = build_step_command(['npm.cmd', 'install', '-g', 'typescript'])
+    assert wrapped[1:4] == ['/d', '/s', '/c']
+
+
+def test_resolve_executable_returns_real_python():
+    exe = resolve_executable('python')
+    assert exe is not None
+    assert not is_windows_store_stub(exe)

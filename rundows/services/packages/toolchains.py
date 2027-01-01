@@ -7,12 +7,26 @@ commands, and read-only PATH presence checks.
 """
 from __future__ import annotations
 
+import os
+import re
 import shutil
+import sys
+from pathlib import Path
 from typing import Callable
 
 from rundows.core.constants import PKG
 
 ALLOWED_MANAGERS = frozenset({'python', 'npm', 'npm.cmd', 'cargo', 'go', 'dotnet'})
+_BATCH_UNSAFE_RE = re.compile(r'[&|<>^%!"\r\n]')
+_ANSI_RE = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
+
+# Known winget exit codes indicating the package is already installed / no upgrade applicable.
+WINGET_ALREADY_INSTALLED_CODES = frozenset({
+    -1978335189,  # 0x8A15002B APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE
+    -1978335135,  # 0x8A150061 APPINSTALLER_CLI_ERROR_PACKAGE_ALREADY_INSTALLED
+    2316632107,   # unsigned 0x8A15002B
+    2316632161,   # unsigned 0x8A150061
+})
 
 VS_CPP_WORKLOAD_OVERRIDE = (
     '--quiet --wait --norestart '
@@ -822,7 +836,149 @@ def filter_families(query: str = '', family_id: str = 'all') -> list[dict]:
     return filtered
 
 
-def detect_item_status(item: dict, which: Callable[[str], str | None] = shutil.which) -> str:
+def is_windows_store_stub(path: str | None) -> bool:
+    """Detect Microsoft Store app-execution alias stubs that do not run real Python."""
+    if not path:
+        return False
+    norm = path.replace('/', '\\').casefold()
+    return '\\microsoft\\windowsapps\\' in norm
+
+
+def strip_ansi(text: str) -> str:
+    """Remove ANSI escape sequences and stray carriage returns from tool output."""
+    cleaned = _ANSI_RE.sub('', str(text or ''))
+    if '\r' in cleaned:
+        parts = [p for p in cleaned.split('\r') if p.strip()]
+        cleaned = parts[-1] if parts else ''
+    return cleaned.rstrip()
+
+
+def is_already_installed_winget(returncode: int | None, output_text: str = '') -> bool:
+    """Return True when winget reports a package is already installed/up to date."""
+    if returncode in WINGET_ALREADY_INSTALLED_CODES:
+        return True
+    lower = str(output_text or '').casefold()
+    return any(
+        phrase in lower
+        for phrase in (
+            'already installed',
+            'no available upgrade found',
+            'no newer package versions are available',
+            'zaten yüklü',
+            'daha yeni paket sürümü yok',
+        )
+    )
+
+
+def _read_registry_path_entries() -> list[str]:
+    """Read Machine and User PATH values from Windows registry without mutating env."""
+    if sys.platform != 'win32':
+        return []
+    entries: list[str] = []
+    try:
+        import winreg
+        locations = (
+            (winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'),
+            (winreg.HKEY_CURRENT_USER, r'Environment'),
+        )
+        for root, subkey in locations:
+            try:
+                with winreg.OpenKey(root, subkey) as key:
+                    raw, _ = winreg.QueryValueEx(key, 'Path')
+                    if isinstance(raw, str) and raw.strip():
+                        for part in raw.split(os.pathsep):
+                            expanded = os.path.expandvars(part.strip().strip('"'))
+                            if expanded:
+                                entries.append(expanded)
+            except OSError:
+                continue
+    except ImportError:
+        return []
+    return entries
+
+
+def _known_sdk_bin_dirs() -> list[str]:
+    """Common per-user SDK binary folders that may exist before PATH refresh."""
+    home = Path.home()
+    candidates = [
+        home / '.cargo' / 'bin',
+        home / 'go' / 'bin',
+    ]
+    local_app = os.environ.get('LOCALAPPDATA')
+    if local_app:
+        py_root = Path(local_app) / 'Programs' / 'Python'
+        if py_root.is_dir():
+            for child in sorted(py_root.glob('Python3*'), reverse=True):
+                candidates.append(child)
+                candidates.append(child / 'Scripts')
+    return [str(p) for p in candidates if p.is_dir()]
+
+
+def get_fresh_windows_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a copy of env with refreshed Machine+User PATH and known SDK dirs."""
+    env = dict(os.environ if base_env is None else base_env)
+    merged: list[str] = []
+    seen: set[str] = set()
+    sources = [
+        *env.get('PATH', '').split(os.pathsep),
+        *_read_registry_path_entries(),
+        *_known_sdk_bin_dirs(),
+    ]
+    for entry in sources:
+        item = entry.strip()
+        if not item:
+            continue
+        key = os.path.normcase(item)
+        if key not in seen:
+            seen.add(key)
+            merged.append(item)
+    env['PATH'] = os.pathsep.join(merged)
+    return env
+
+
+def resolve_executable(name: str, *, env_path: str | None = None) -> str | None:
+    """Resolve an executable, skipping Microsoft Store Python alias stubs."""
+    search_path = env_path if env_path is not None else get_fresh_windows_env().get('PATH', '')
+    if name.casefold() in ('python', 'python3', 'python.exe'):
+        for directory in search_path.split(os.pathsep):
+            if not directory:
+                continue
+            hit = shutil.which(name, path=directory)
+            if hit and not is_windows_store_stub(hit):
+                return hit
+        # Also check Windows standard python installs directly.
+        for directory in _known_sdk_bin_dirs():
+            candidate = Path(directory) / 'python.exe'
+            if candidate.is_file() and not is_windows_store_stub(str(candidate)):
+                return str(candidate)
+        return None
+    return shutil.which(name, path=search_path)
+
+
+def build_step_command(argv: list[str], *, env_path: str | None = None) -> list[str]:
+    """Resolve argv[0] and safely wrap Windows .cmd/.bat shims via cmd.exe."""
+    if not argv:
+        raise ValueError('Komut listesi boş.')
+    exe = resolve_executable(argv[0], env_path=env_path)
+    if not exe:
+        raise FileNotFoundError(argv[0])
+    args = [str(a) for a in argv[1:]]
+    if any(any(ord(ch) < 32 for ch in item) for item in (exe, *args)):
+        raise ValueError('Komutta geçersiz kontrol karakteri var.')
+    if sys.platform == 'win32' and Path(exe).suffix.casefold() in {'.cmd', '.bat'}:
+        if _BATCH_UNSAFE_RE.search(exe) or any(_BATCH_UNSAFE_RE.search(a) for a in args):
+            raise ValueError('Batch komutunda güvenli olmayan karakter var.')
+        system_root = os.environ.get('SystemRoot', r'C:\Windows')
+        cmd_exe = Path(system_root) / 'System32' / 'cmd.exe'
+        if not cmd_exe.is_file():
+            cmd_exe = Path(shutil.which('cmd.exe') or 'cmd.exe')
+        import subprocess as _sp
+        tail = _sp.list2cmdline(args)
+        return [str(cmd_exe), '/d', '/s', '/c', f'""{exe}"{(" " + tail) if tail else ""}"']
+    return [exe, *args]
+
+
+def detect_item_status(item: dict, which: Callable[[str], str | None] | None = None) -> str:
     """Read-only PATH presence check for a prerequisite item.
 
     Returns one of: 'installed', 'missing', 'unknown', 'manual'.
@@ -830,14 +986,27 @@ def detect_item_status(item: dict, which: Callable[[str], str | None] = shutil.w
     commands = item.get('check_cmd') or ()
     if not commands:
         return 'unknown' if is_installable(item) else 'manual'
-    if any(which(cmd) for cmd in commands):
+    if which is None:
+        env_path = get_fresh_windows_env().get('PATH', '')
+        found = any(resolve_executable(cmd, env_path=env_path) for cmd in commands)
+    else:
+        found = any(
+            (hit := which(cmd)) and not is_windows_store_stub(hit)
+            for cmd in commands
+        )
+    if found:
         return 'installed'
     return 'missing' if is_installable(item) else 'manual'
 
 
-def detect_all_statuses(which: Callable[[str], str | None] = shutil.which) -> dict[str, str]:
+def detect_all_statuses(which: Callable[[str], str | None] | None = None) -> dict[str, str]:
     """Map every toolchain item ID to its detected status."""
-    return {item['id']: detect_item_status(item, which=which) for item in iter_items()}
+    if which is None:
+        env_path = get_fresh_windows_env().get('PATH', '')
+        probe = lambda cmd: resolve_executable(cmd, env_path=env_path)
+    else:
+        probe = which
+    return {item['id']: detect_item_status(item, which=probe) for item in iter_items()}
 
 
 def selected_winget_ids(item_ids: set[str] | list[str]) -> list[str]:

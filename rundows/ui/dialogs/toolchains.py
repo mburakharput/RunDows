@@ -55,6 +55,7 @@ class ToolchainDialog(QDialog):
         self._scan_worker: TaskWorker | None = None
         self._install_worker: ToolchainInstallWorker | None = None
         self._updating_tree = False
+        self._closing = False
 
         layout = QVBoxLayout(self)
         stats = subtech_coverage_summary()
@@ -256,6 +257,8 @@ class ToolchainDialog(QDialog):
         self._scan_worker = worker
 
         def succeeded(result):
+            if self._closing:
+                return
             self.statuses = dict(result or {})
             installed = sum(1 for v in self.statuses.values() if v == 'installed')
             missing = sum(1 for v in self.statuses.values() if v == 'missing')
@@ -266,12 +269,15 @@ class ToolchainDialog(QDialog):
                 self.rebuild_tree()
 
         def failed(message):
+            if self._closing:
+                return
             self.status_summary.setText('Tarama başarısız: ' + str(message)[:120])
 
         def finished():
-            self.scan_btn.setEnabled(True)
             self._scan_worker = None
             worker.deleteLater()
+            if not self._closing:
+                self.scan_btn.setEnabled(True)
 
         worker.succeeded.connect(succeeded)
         worker.failed.connect(failed)
@@ -279,7 +285,8 @@ class ToolchainDialog(QDialog):
         worker.start()
 
     def save_as_profile(self):
-        ids = selected_winget_ids(self.selected_item_ids)
+        plan = build_toolchain_install_plan(self.selected_item_ids)
+        ids = plan['winget_ids']
         if not ids:
             QMessageBox.information(self, 'RunDows', 'Profil kaydetmek için en az bir Winget paketi seçin.')
             return
@@ -293,7 +300,10 @@ class ToolchainDialog(QDialog):
             return
         try:
             write_profile(Path(dest), {'name': 'Geliştirici ve Derleme Araçları', 'packages': ids, 'folders': []})
-            QMessageBox.information(self, 'RunDows', f'Profil kaydedildi ({len(ids)} Winget paketi):\n{dest}')
+            extra = ''
+            if plan['commands']:
+                extra = f"\n\nNot: {len(plan['commands'])} adet pip/npm/cargo/go/dotnet aracı RunDows v2 profil dosyasına dahil edilmez."
+            QMessageBox.information(self, 'RunDows', f'Profil kaydedildi ({len(ids)} Winget paketi):\n{dest}{extra}')
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, 'Profil kaydedilemedi', str(exc))
 
@@ -365,21 +375,48 @@ class ToolchainDialog(QDialog):
         worker.output.connect(log.append)
         worker.progress.connect(lambda n, t, name: (bar.setValue(n - 1), status_label.setText(f'{n}/{t}: {name}…')))
 
-        def completed(ok: int, failed: int):
+        def on_summary(ok: int, already: int, skipped: int, failed: int):
             bar.setValue(total)
-            status_label.setText(f'Tamamlandı: {ok} başarılı, {failed} başarısız.')
+            parts = [f'{ok} başarılı']
+            if already:
+                parts.append(f'{already} zaten kurulu')
+            if skipped:
+                parts.append(f'{skipped} atlandı')
+            if failed:
+                parts.append(f'{failed} başarısız')
+            status_label.setText('Tamamlandı: ' + ', '.join(parts))
             cancel_btn.setText('Kapat')
-            cancel_btn.clicked.disconnect()
+            try:
+                cancel_btn.clicked.disconnect()
+            except (TypeError, RuntimeError):
+                pass
             cancel_btn.clicked.connect(dlg.accept)
-            self.scan_statuses()
+            if not self._closing:
+                self.scan_statuses()
 
         def finished():
             self._install_worker = None
             worker.deleteLater()
 
-        worker.completed.connect(completed)
+        worker.summary.connect(on_summary)
         worker.finished.connect(finished)
         cancel_btn.clicked.connect(worker.cancel)
         dlg.finished.connect(lambda _: worker.cancel() if self._install_worker is worker else None)
         worker.start()
         dlg.exec()
+
+    def _stop_workers(self):
+        self._closing = True
+        if self._install_worker is not None:
+            self._install_worker.cancel()
+            self._install_worker.wait(1500)
+        if self._scan_worker is not None:
+            self._scan_worker.wait(2000)
+
+    def closeEvent(self, event):
+        self._stop_workers()
+        super().closeEvent(event)
+
+    def done(self, result: int):
+        self._stop_workers()
+        super().done(result)
