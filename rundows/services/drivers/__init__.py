@@ -12,7 +12,17 @@ from rundows.services.drivers.discovery import (installed_driver_versions,
                                                 match_driver_candidates,
                                                 windows_update_all_driver_candidates,
                                                 windows_update_driver_candidates)
-from rundows.services.drivers.oem import (match_oem_recommendations,
+from rundows.services.drivers.catalog import (compare_driver_versions,
+                                              fetch_catalog_candidates,
+                                              parse_catalog_html,
+                                              parse_driver_version,
+                                              search_catalog_for_devices,
+                                              select_priority_devices)
+from rundows.services.drivers.health import (assess_device_driver_health,
+                                             parse_driver_date,
+                                             summarize_driver_health)
+from rundows.services.drivers.oem import (detect_installed_vendor_tools,
+                                          match_oem_recommendations,
                                           official_coverage_status,
                                           scan_oem_driver_updates)
 from rundows.services.drivers.sources import (CATALOG_URL, OFFICIAL_SUPPORT,

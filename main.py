@@ -2336,7 +2336,7 @@ class Main(QMainWindow):
         self.title(l,'Sürücü Merkezi',translate('Donanımı, yüklü sürücü paketlerini ve yedeklerini aynı sayfada incele.',self.language))
         row=hbox();self.devices_scan_btn=button('Donanımı tara / yenile',self.scan_devices,True);row.addWidget(self.devices_scan_btn)
         row.addWidget(button('Tüm sürücüleri kontrol et',self.scan_all_driver_updates,True))
-        row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
+        row.addWidget(button('Sürücü paketlerini listele',self.inspect_drivers));row.addWidget(button('Sürücü Sağlık & Katalog',self.open_driver_audit));row.addWidget(button('Windows Update',self.open_windows_update));row.addWidget(button('Microsoft Update Catalog',self.open_driver_catalog));row.addWidget(button('Sürücüleri yedekle',self.backup_drivers));row.addWidget(button('Yedekleri incele / geri yükle',self.review_driver_backup));row.addStretch();l.addLayout(row)
         self.driver_sections=QStackedWidget()
         l.addWidget(self.driver_sections)
         device_page=QWidget();device_layout=vbox(8);device_page.setLayout(device_layout)
@@ -2957,6 +2957,10 @@ class Main(QMainWindow):
         if sys.platform!='win32':
             QMessageBox.information(self,'Windows gerekli','Windows Update bağlantısı yalnızca Windows üzerinde açılabilir.');return
         QDesktopServices.openUrl(QUrl(WINDOWS_UPDATE_URI))
+    def open_driver_audit(self):
+        from rundows.ui.dialogs import DriverAuditDialog
+        DriverAuditDialog(self, devices=list(getattr(self, 'devices', []) or [])).exec()
+
     def open_driver_catalog(self):
         QDesktopServices.openUrl(QUrl('https://www.catalog.update.microsoft.com/'))
     def inspect_drivers(self):

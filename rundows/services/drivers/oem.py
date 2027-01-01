@@ -168,14 +168,69 @@ def scan_oem_driver_updates(manufacturer=None):
                 "source": vendor, "reports": files[:10], "recommendations": suggestions}
 
 
+def detect_installed_vendor_tools(program_files=None):
+    """Read-only detection of known official OEM/GPU driver utilities in Program Files."""
+    if sys.platform != "win32":
+        return []
+    folders = program_files if program_files is not None else [
+        os.environ.get("ProgramFiles", r"C:\Program Files"),
+        os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+    ]
+    specs = [
+        ("Dell", "Dell Command | Update", [
+            Path("Dell") / "CommandUpdate" / "dcu-cli.exe",
+            Path("Dell") / "Update" / "dcu-cli.exe",
+        ]),
+        ("HP", "HP Image Assistant", [
+            Path("HP") / "HP Image Assistant" / "HPImageAssistant.exe",
+        ]),
+        ("Lenovo", "Lenovo System Update", [
+            Path("Lenovo") / "System Update" / "tvsu.exe",
+            Path("Lenovo") / "ThinInstaller" / "ThinInstaller.exe",
+        ]),
+        ("Intel", "Intel Driver & Support Assistant", [
+            Path("Intel") / "Driver and Support Assistant" / "DSAService.exe",
+        ]),
+        ("AMD", "AMD Software: Adrenalin Edition", [
+            Path("AMD") / "CNext" / "CNext" / "RadeonSoftware.exe",
+        ]),
+        ("NVIDIA", "NVIDIA App / GeForce Experience", [
+            Path("NVIDIA Corporation") / "NVIDIA App" / "CEF" / "NVIDIA App.exe",
+            Path("NVIDIA Corporation") / "NVIDIA GeForce Experience" / "NVIDIA GeForce Experience.exe",
+        ]),
+    ]
+    found = []
+    for vendor, label, rel_paths in specs:
+        matched_path = None
+        for folder in folders:
+            if not folder:
+                continue
+            root = Path(folder)
+            for rel in rel_paths:
+                candidate = root / rel
+                try:
+                    if (candidate.is_file() and not candidate.is_symlink()
+                            and candidate.resolve().is_relative_to(root.resolve())):
+                        matched_path = str(candidate)
+                        break
+                except (OSError, ValueError):
+                    continue
+            if matched_path:
+                break
+        if matched_path:
+            found.append({"vendor": vendor, "name": label, "path": matched_path})
+    return found
+
+
 def official_coverage_status():
     """Coverage matrix for sources not exposing trustworthy public discovery."""
     return {
         "Windows Update": "otomatik sorgulama",
-        "Microsoft Update Catalog": "genel destek var; doğrulanmış otomatik katalog API'si yok",
-        "Intel": "resmî Intel DSA gerekir; genel erişimli doğrulanmış API yok",
-        "AMD": "resmî AMD aracı gerekir; genel erişimli doğrulanmış API yok",
-        "NVIDIA": "resmî NVIDIA yazılımı gerekir; genel erişimli doğrulanmış API yok",
+        "Microsoft Update Catalog": "donanım kimliğine göre WHQL salt okunur katalog taraması",
+        "Intel": "resmî Intel DSA tespiti / destek sayfası",
+        "AMD": "resmî AMD Software tespiti / destek sayfası",
+        "NVIDIA": "resmî NVIDIA yazılım tespiti / destek sayfası",
         "Dell / HP": "desteklenen ve bilgisayarda kurulu OEM aracıyla salt okunur sorgu",
+        "Lenovo": "Lenovo System Update / ThinInstaller varlık tespiti ve destek bağlantısı",
         "Diğer üreticiler": "resmî destek sayfasından doğrulama gerekli",
     }
