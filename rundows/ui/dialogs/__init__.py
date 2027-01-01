@@ -1,5 +1,5 @@
 """Qt dialogs for RunDows."""
 
-from rundows.ui.dialogs.packpilot import PackPilotDialog
+from rundows.ui.dialogs.toolchains import ToolchainDialog
 
-__all__ = ['PackPilotDialog']
+__all__ = ['ToolchainDialog']

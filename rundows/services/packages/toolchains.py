@@ -1,9 +1,8 @@
-"""PackPilot technology family & sub-technology prerequisites catalog.
+"""General developer, SDK, runtime, and packaging toolchain catalog.
 
-Mirrors the supported Windows build, packaging, test, and analysis families
-from mburakharput/PackPilot (docs/TEKNOLOJI.md and toolchain_center.py).
-No package is installed here; this module only supplies validated Winget IDs
-and read-only PATH presence checks.
+Covers Windows build, packaging, test, and runtime prerequisites across major
+technology families and sub-technologies. No package is installed here; this
+module only supplies validated Winget IDs and read-only PATH presence checks.
 """
 from __future__ import annotations
 
@@ -15,12 +14,12 @@ from rundows.core.constants import PKG
 # Each family contains sub-technologies/tools.
 # - id: unique item key
 # - name: display title
-# - subtech: PackPilot sub-technology scope label
+# - subtech: sub-technology scope label
 # - winget_id: exact Winget package ID (None if installed via parent SDK/manual)
 # - check_cmd: CLI executable name(s) used for read-only PATH presence check
 # - required: True for core family prerequisite, False for optional sub-tech
 # - note: brief Turkish guidance shown in the dialog
-PACKPILOT_FAMILIES: list[dict] = [
+TECHNOLOGY_FAMILIES: list[dict] = [
     {
         'id': 'common',
         'name': 'Ortak Paketleme & Yayın Araçları',
@@ -33,16 +32,16 @@ PACKPILOT_FAMILIES: list[dict] = [
                 'winget_id': 'Git.Git',
                 'check_cmd': ('git',),
                 'required': True,
-                'note': 'Tüm PackPilot projeleri ve Flutter SDK için temel gereksinim.',
+                'note': 'Yazılım projeleri ve Flutter SDK için temel sürüm kontrol aracı.',
             },
             {
                 'id': 'common-gh',
                 'name': 'GitHub CLI',
-                'subtech': 'GitHub eşitleme · PR kapısı · yayınlar',
+                'subtech': 'GitHub eşitleme · PR · sürümler',
                 'winget_id': 'GitHub.cli',
                 'check_cmd': ('gh',),
                 'required': False,
-                'note': 'PackPilot GitHub Actions ve sürüm/PR işlemleri için isteğe bağlı.',
+                'note': 'GitHub Actions, PR ve sürüm işlemleri için isteğe bağlı.',
             },
             {
                 'id': 'common-inno',
@@ -51,7 +50,7 @@ PACKPILOT_FAMILIES: list[dict] = [
                 'winget_id': 'JRSoftware.InnoSetup',
                 'check_cmd': ('iscc',),
                 'required': True,
-                'note': 'Windows Setup EXE paketlemesi için ana araç (ISCC).',
+                'note': 'Windows Setup EXE kurulum paketleri üretmek için ana araç (ISCC).',
             },
             {
                 'id': 'common-nsis',
@@ -103,7 +102,7 @@ PACKPILOT_FAMILIES: list[dict] = [
                 'winget_id': 'Python.Python.3.12',
                 'check_cmd': ('python',),
                 'required': True,
-                'note': 'PackPilot ve RunDows için önerilen ana Python sürümü.',
+                'note': 'Çoğu Windows Python projesi için önerilen kararlı sürüm.',
             },
             {
                 'id': 'py-313',
@@ -456,16 +455,16 @@ PACKPILOT_FAMILIES: list[dict] = [
     {
         'id': 'extras',
         'name': 'Oyun Motorları & Ek Diller',
-        'description': 'Godot, Unity, Zig, PHP, Ruby, Elixir, Nim, Lua, Lazarus/FPC (PackPilot ek analiz/derleme aileleri).',
+        'description': 'Godot, Unity, Zig, PHP, Ruby, Elixir, Nim, Lua, Lazarus/FPC.',
         'items': [
             {
                 'id': 'extra-godot',
                 'name': 'Godot Engine',
-                'subtech': 'Oyun · game-export',
+                'subtech': 'Oyun geliştirme · CLI export',
                 'winget_id': 'GodotEngine.GodotEngine',
                 'check_cmd': ('godot',),
                 'required': False,
-                'note': 'PackPilot Godot 4 CLI export bağlantısı için.',
+                'note': 'Godot 4 oyun projeleri ve komut satırı dışa aktarma için.',
             },
             {
                 'id': 'extra-unity',
@@ -479,7 +478,7 @@ PACKPILOT_FAMILIES: list[dict] = [
             {
                 'id': 'extra-zig',
                 'name': 'Zig',
-                'subtech': 'Ek dil · Zig derleme',
+                'subtech': 'Sistem dili · Zig derleme',
                 'winget_id': 'zig.zig',
                 'check_cmd': ('zig',),
                 'required': False,
@@ -488,25 +487,25 @@ PACKPILOT_FAMILIES: list[dict] = [
             {
                 'id': 'extra-php',
                 'name': 'PHP 8.3',
-                'subtech': 'Ek dil · PHP / Composer',
+                'subtech': 'Web / betik · PHP / Composer',
                 'winget_id': 'PHP.PHP.8.3',
                 'check_cmd': ('php',),
                 'required': False,
-                'note': 'PHP analiz ve smoke testleri için.',
+                'note': 'PHP projeleri ve yerel geliştirme için.',
             },
             {
                 'id': 'extra-ruby',
                 'name': 'RubyInstaller 3.3',
-                'subtech': 'Ek dil · Ruby',
+                'subtech': 'Betik / web · Ruby',
                 'winget_id': 'RubyInstallerTeam.Ruby.3.3',
                 'check_cmd': ('ruby',),
                 'required': False,
-                'note': 'Ruby projeleri ve smoke testleri için.',
+                'note': 'Ruby projeleri için Windows çalışma zamanı.',
             },
             {
                 'id': 'extra-elixir',
                 'name': 'Elixir',
-                'subtech': 'Ek dil · Elixir / Mix',
+                'subtech': 'Eşzamanlılık · Elixir / Mix',
                 'winget_id': 'ElixirLang.Elixir',
                 'check_cmd': ('elixir', 'mix'),
                 'required': False,
@@ -515,7 +514,7 @@ PACKPILOT_FAMILIES: list[dict] = [
             {
                 'id': 'extra-nim',
                 'name': 'Nim',
-                'subtech': 'Ek dil · Nimble',
+                'subtech': 'Sistem dili · Nimble',
                 'winget_id': 'NimLang.Nim',
                 'check_cmd': ('nim', 'nimble'),
                 'required': False,
@@ -524,16 +523,16 @@ PACKPILOT_FAMILIES: list[dict] = [
             {
                 'id': 'extra-lua',
                 'name': 'Lua',
-                'subtech': 'Ek dil · Lua betikleri',
+                'subtech': 'Betik · Lua',
                 'winget_id': 'DEVCOM.Lua',
                 'check_cmd': ('lua',),
                 'required': False,
-                'note': 'Lua projeleri için isteğe bağlı.',
+                'note': 'Lua betik ve gömülü oyun geliştirme projeleri için.',
             },
             {
                 'id': 'extra-lazarus',
                 'name': 'Lazarus (Free Pascal)',
-                'subtech': 'Ek dil · Delphi / Lazarus / FPC',
+                'subtech': 'Masaüstü · Delphi / Lazarus / FPC',
                 'winget_id': 'Lazarus.Lazarus',
                 'check_cmd': ('lazbuild', 'fpc'),
                 'required': False,
@@ -545,9 +544,9 @@ PACKPILOT_FAMILIES: list[dict] = [
 
 
 def iter_items(family_id: str | None = None) -> list[dict]:
-    """Return a flat list of PackPilot prerequisite items (optionally for one family)."""
+    """Return a flat list of toolchain prerequisite items (optionally for one family)."""
     result: list[dict] = []
-    for family in PACKPILOT_FAMILIES:
+    for family in TECHNOLOGY_FAMILIES:
         if family_id and family['id'] != family_id:
             continue
         for item in family['items']:
@@ -562,7 +561,7 @@ def filter_families(query: str = '', family_id: str = 'all') -> list[dict]:
     """Filter technology families and sub-technology items by query and family ID."""
     term = str(query or '').strip().casefold()
     filtered: list[dict] = []
-    for family in PACKPILOT_FAMILIES:
+    for family in TECHNOLOGY_FAMILIES:
         if family_id and family_id != 'all' and family['id'] != family_id:
             continue
         if not term:
@@ -583,7 +582,7 @@ def filter_families(query: str = '', family_id: str = 'all') -> list[dict]:
 def detect_item_status(item: dict, which: Callable[[str], str | None] = shutil.which) -> str:
     """Read-only PATH presence check for a prerequisite item.
 
-    Returns one of: 'installed', 'missing', 'manual'.
+    Returns one of: 'installed', 'missing', 'unknown', 'manual'.
     """
     commands = item.get('check_cmd') or ()
     winget_id = item.get('winget_id')
@@ -595,12 +594,12 @@ def detect_item_status(item: dict, which: Callable[[str], str | None] = shutil.w
 
 
 def detect_all_statuses(which: Callable[[str], str | None] = shutil.which) -> dict[str, str]:
-    """Map every PackPilot item ID to its detected status."""
+    """Map every toolchain item ID to its detected status."""
     return {item['id']: detect_item_status(item, which=which) for item in iter_items()}
 
 
 def selected_winget_ids(item_ids: set[str] | list[str]) -> list[str]:
-    """Resolve selected PackPilot item IDs to deduplicated, validated Winget IDs."""
+    """Resolve selected toolchain item IDs to deduplicated, validated Winget IDs."""
     wanted = set(item_ids)
     ids: set[str] = set()
     for item in iter_items():
@@ -617,7 +616,7 @@ def subtech_coverage_summary() -> dict[str, int]:
     items = iter_items()
     unique_winget = {item['winget_id'] for item in items if item.get('winget_id')}
     return {
-        'families': len(PACKPILOT_FAMILIES),
+        'families': len(TECHNOLOGY_FAMILIES),
         'items': len(items),
         'winget_packages': len(unique_winget),
         'manual_notes': sum(1 for item in items if not item.get('winget_id')),

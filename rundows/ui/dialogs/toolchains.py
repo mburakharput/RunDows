@@ -1,4 +1,4 @@
-"""Interactive dialog for selecting PackPilot technology prerequisites."""
+"""Interactive dialog for selecting developer & build toolchain prerequisites."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,8 +19,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from rundows.services.packages.packpilot import (
-    PACKPILOT_FAMILIES,
+from rundows.services.packages.toolchains import (
+    TECHNOLOGY_FAMILIES,
     detect_all_statuses,
     filter_families,
     selected_winget_ids,
@@ -37,12 +37,12 @@ STATUS_LABELS = {
 }
 
 
-class PackPilotDialog(QDialog):
-    """Browse PackPilot technology families & sub-technologies and queue Winget installs."""
+class ToolchainDialog(QDialog):
+    """Browse technology families & sub-technologies and queue Winget installs."""
 
     def __init__(self, parent=None, *, on_add_packages=None):
         super().__init__(parent)
-        self.setWindowTitle('RunDows — PackPilot Teknoloji Ön Koşulları')
+        self.setWindowTitle('RunDows — Geliştirici ve Derleme Araçları')
         self.resize(960, 620)
         self.on_add_packages = on_add_packages
         self.selected_item_ids: set[str] = set()
@@ -53,9 +53,9 @@ class PackPilotDialog(QDialog):
         layout = QVBoxLayout(self)
         stats = subtech_coverage_summary()
         header = QLabel(
-            f"PackPilot'un desteklediği {stats['families']} teknoloji ailesi ve "
-            f"{stats['winget_packages']} farklı Winget paketi. Her aile veya alt teknolojiyi "
-            'isteğe bağlı olarak seçip RunDows kurulum kuyruğuna ekleyebilirsiniz.'
+            f"{stats['families']} teknoloji ailesi ve {stats['winget_packages']} farklı Winget paketi. "
+            'Her teknoloji ailesini veya alt teknolojiyi isteğe bağlı olarak seçip '
+            'RunDows kurulum kuyruğuna ekleyebilirsiniz.'
         )
         header.setWordWrap(True)
         layout.addWidget(header)
@@ -69,7 +69,7 @@ class PackPilotDialog(QDialog):
 
         self.family_combo = QComboBox()
         self.family_combo.addItem('Tüm teknoloji aileleri', 'all')
-        for family in PACKPILOT_FAMILIES:
+        for family in TECHNOLOGY_FAMILIES:
             self.family_combo.addItem(family['name'], family['id'])
         self.family_combo.currentIndexChanged.connect(self.rebuild_tree)
         filter_row.addWidget(self.family_combo)
@@ -271,14 +271,14 @@ class PackPilotDialog(QDialog):
             return
         dest, _ = QFileDialog.getSaveFileName(
             self,
-            'PackPilot Profilini Kaydet',
-            'packpilot-gelistirme-profili.json',
+            'Geliştirici Araçları Profilini Kaydet',
+            'gelistirme-araclari-profili.json',
             'RunDows Profili (*.json)',
         )
         if not dest:
             return
         try:
-            write_profile(Path(dest), {'name': 'PackPilot Ön Koşulları', 'packages': ids, 'folders': []})
+            write_profile(Path(dest), {'name': 'Geliştirici ve Derleme Araçları', 'packages': ids, 'folders': []})
             QMessageBox.information(self, 'RunDows', f'Profil kaydedildi ({len(ids)} paket):\n{dest}')
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, 'Profil kaydedilemedi', str(exc))

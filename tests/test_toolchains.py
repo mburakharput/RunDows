@@ -1,9 +1,9 @@
-"""Tests for PackPilot technology family & sub-technology prerequisites."""
+"""Tests for the general developer & build toolchain catalog and UI wiring."""
 from pathlib import Path
 
 from rundows.core.constants import PKG
-from rundows.services.packages.packpilot import (
-    PACKPILOT_FAMILIES,
+from rundows.services.packages.toolchains import (
+    TECHNOLOGY_FAMILIES,
     detect_all_statuses,
     detect_item_status,
     filter_families,
@@ -15,8 +15,8 @@ from rundows.services.packages.packpilot import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_all_packpilot_families_present_and_valid_winget_ids():
-    family_ids = {f['id'] for f in PACKPILOT_FAMILIES}
+def test_all_technology_families_present_and_valid_winget_ids():
+    family_ids = {f['id'] for f in TECHNOLOGY_FAMILIES}
     expected = {'common', 'python', 'javascript', 'dotnet', 'rust', 'cpp', 'java', 'go', 'flutter', 'extras'}
     assert expected <= family_ids
     for item in iter_items():
@@ -24,7 +24,7 @@ def test_all_packpilot_families_present_and_valid_winget_ids():
         if wid is not None:
             assert PKG.fullmatch(wid), f'Invalid Winget ID: {wid}'
     summary = subtech_coverage_summary()
-    assert summary['families'] == len(PACKPILOT_FAMILIES)
+    assert summary['families'] == len(TECHNOLOGY_FAMILIES)
     assert summary['winget_packages'] >= 25
     assert summary['manual_notes'] >= 5
 
@@ -55,9 +55,10 @@ def test_selected_winget_ids_dedupes_and_skips_manual():
     assert ids == ['Microsoft.VisualStudio.2022.BuildTools']
 
 
-def test_main_wires_packpilot_dialog_button():
+def test_main_wires_toolchain_dialog_button_without_packpilot_label():
     source = (ROOT / 'main.py').read_text(encoding='utf-8')
-    assert 'PackPilot Araçları' in source
-    assert 'def open_packpilot_tools(self):' in source
-    assert 'PackPilotDialog' in source
-    assert 'update_selected_count' not in source
+    assert 'Geliştirici Araçları' in source
+    assert 'def open_toolchain_tools(self):' in source
+    assert 'ToolchainDialog' in source
+    assert 'PackPilot Araçları' not in source
+    assert 'PackPilotDialog' not in source
