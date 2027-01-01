@@ -3064,6 +3064,7 @@ class Main(QMainWindow):
         actions=hbox(8)
         for text,uri in [('Başlangıç','ms-settings:startupapps'),('Depolama','ms-settings:storagesense'),('Windows Update','ms-settings:windowsupdate'),('Windows hakkında','ms-settings:about')]:
             actions.addWidget(button(text,lambda _checked=False,u=uri:self.open_windows_uri(u)))
+        actions.addWidget(button('Başlangıç & Hızlı Ayarlar',self.open_maintenance_dialog,True))
         actions.addStretch();l.addLayout(actions)
         row=hbox()
         row.addWidget(button('Ayrıntıları yenile',self.refresh_system_details))
@@ -3080,6 +3081,10 @@ class Main(QMainWindow):
         legacy.addWidget(button('Sistem raporunu önizle',self.preview_report))
         legacy.addWidget(button('JSON raporu kaydet',self.report,True))
         legacy.addStretch();l.addLayout(legacy)
+    def open_maintenance_dialog(self):
+        from rundows.ui.dialogs import MaintenanceDialog
+        MaintenanceDialog(self).exec()
+
     def refresh_system_details(self):
         self._system_details_report=detailed_system_report()
         self.system_detail_view.setPlainText(formatted_system_report(self._system_details_report))

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
@@ -203,20 +204,32 @@ def search_catalog_for_devices(
     devices: list[dict],
     *,
     max_devices: int = 12,
+    max_workers: int = 4,
     timeout: int = 15,
     opener=None,
 ) -> dict:
-    """Scan Microsoft Update Catalog for prioritized devices in one read-only pass."""
+    """Scan Microsoft Update Catalog in parallel for prioritized devices (read-only)."""
     targets = select_priority_devices(devices, max_devices=max_devices)
     rows: list[dict] = []
     errors: list[str] = []
-    for device in targets:
-        try:
-            found = fetch_catalog_candidates(device, timeout=timeout, opener=opener, limit=5)
-            for candidate in found:
-                rows.append({'device': dict(device), 'candidate': candidate})
-        except (OSError, ValueError) as exc:
-            errors.append(f"{device.get('name') or device.get('instance_id')}: {str(exc)[:100]}")
+    if not targets:
+        return {'scanned': 0, 'found': 0, 'newer': 0, 'rows': rows, 'errors': errors}
+
+    workers = max(1, min(int(max_workers), 6, len(targets)))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        future_map = {
+            pool.submit(fetch_catalog_candidates, device, timeout=timeout, opener=opener, limit=5): device
+            for device in targets
+        }
+        for future in as_completed(future_map):
+            device = future_map[future]
+            try:
+                found = future.result()
+                for candidate in found:
+                    rows.append({'device': dict(device), 'candidate': candidate})
+            except (OSError, ValueError) as exc:
+                errors.append(f"{device.get('name') or device.get('instance_id')}: {str(exc)[:100]}")
+
     newer = sum(1 for r in rows if r['candidate'].get('version_status') == 'newer')
     return {
         'scanned': len(targets),
