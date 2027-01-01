@@ -2,7 +2,8 @@
 
 Covers Windows build, packaging, test, and runtime prerequisites across major
 technology families and sub-technologies. No package is installed here; this
-module only supplies validated Winget IDs and read-only PATH presence checks.
+module only supplies validated Winget IDs, bounded sub-technology install
+commands, and read-only PATH presence checks.
 """
 from __future__ import annotations
 
@@ -11,11 +12,20 @@ from typing import Callable
 
 from rundows.core.constants import PKG
 
+ALLOWED_MANAGERS = frozenset({'python', 'npm', 'npm.cmd', 'cargo', 'go', 'dotnet'})
+
+VS_CPP_WORKLOAD_OVERRIDE = (
+    '--quiet --wait --norestart '
+    '--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended'
+)
+
 # Each family contains sub-technologies/tools.
 # - id: unique item key
 # - name: display title
 # - subtech: sub-technology scope label
-# - winget_id: exact Winget package ID (None if installed via parent SDK/manual)
+# - winget_id: exact Winget package ID (None if installed via parent SDK manager)
+# - winget_override: optional winget --override string (e.g. VS Build Tools workload)
+# - install_spec: optional dict {manager, label, requires_cmd, argv} for non-Winget tools
 # - check_cmd: CLI executable name(s) used for read-only PATH presence check
 # - required: True for core family prerequisite, False for optional sub-tech
 # - note: brief Turkish guidance shown in the dialog
@@ -81,24 +91,25 @@ TECHNOLOGY_FAMILIES: list[dict] = [
             },
             {
                 'id': 'common-vsbuildtools',
-                'name': 'Visual Studio Build Tools 2022',
+                'name': 'Visual Studio Build Tools 2022 (C++ iş yükü)',
                 'subtech': 'MSVC · Windows SDK · C/C++ · Rust · Flutter',
                 'winget_id': 'Microsoft.VisualStudio.2022.BuildTools',
+                'winget_override': VS_CPP_WORKLOAD_OVERRIDE,
                 'check_cmd': ('cl', 'msbuild'),
                 'required': True,
-                'note': 'Kurulum sonrası "Desktop development with C++" iş yükünü seçmek gerekir.',
+                'note': 'Desktop development with C++ (VCTools) iş yüküyle birlikte kurulur.',
             },
         ],
     },
     {
         'id': 'python',
         'name': 'Python Ekosistemi',
-        'description': 'PyInstaller, Nuitka, PySide6/PyQt, Tkinter, Kivy, Flet, wxPython, FastAPI, Django, Flask, Streamlit.',
+        'description': 'Python 3.12/3.13, uv, pipx, Miniforge, PyInstaller, Nuitka, cx_Freeze, Briefcase, PySide6, PyQt6, CustomTkinter, Kivy, Flet, wxPython.',
         'items': [
             {
                 'id': 'py-312',
                 'name': 'Python 3.12',
-                'subtech': 'PyInstaller · Nuitka · PySide6 · pytest',
+                'subtech': 'Ana Python çalışma zamanı',
                 'winget_id': 'Python.Python.3.12',
                 'check_cmd': ('python',),
                 'required': True,
@@ -129,7 +140,7 @@ TECHNOLOGY_FAMILIES: list[dict] = [
                 'winget_id': 'pypa.pipx',
                 'check_cmd': ('pipx',),
                 'required': False,
-                'note': 'Poetry, PDM, Hatch veya Briefcase gibi araçları izole kurmak için.',
+                'note': 'CLI araçlarını izole kurmak için.',
             },
             {
                 'id': 'py-miniforge',
@@ -141,29 +152,161 @@ TECHNOLOGY_FAMILIES: list[dict] = [
                 'note': 'Conda tabanlı bilimsel Python projeleri için isteğe bağlı.',
             },
             {
-                'id': 'py-subtech-packagers',
-                'name': 'PyInstaller / Nuitka / cx_Freeze / Briefcase',
-                'subtech': 'Python paketleyiciler (pip)',
+                'id': 'py-pyinstaller',
+                'name': 'PyInstaller',
+                'subtech': 'Python OneFile / OneDir EXE paketleyici',
                 'winget_id': None,
-                'check_cmd': ('pyinstaller', 'nuitka'),
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: pyinstaller',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'pyinstaller'],
+                },
+                'check_cmd': ('pyinstaller',),
                 'required': False,
-                'note': 'Python sonrası proje sanal ortamına pip ile kurulur.',
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
             },
             {
-                'id': 'py-subtech-gui',
-                'name': 'PySide6 / PyQt6 / CustomTkinter / Kivy / Flet / wxPython',
-                'subtech': 'Python masaüstü GUI çatıları (pip)',
+                'id': 'py-nuitka',
+                'name': 'Nuitka',
+                'subtech': 'Python derleyici / portable EXE',
                 'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: nuitka',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'nuitka'],
+                },
+                'check_cmd': ('nuitka',),
+                'required': False,
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
+            },
+            {
+                'id': 'py-cxfreeze',
+                'name': 'cx_Freeze',
+                'subtech': 'Python masaüstü paketleyici',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: cx_Freeze',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'cx_Freeze'],
+                },
+                'check_cmd': ('cxfreeze',),
+                'required': False,
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
+            },
+            {
+                'id': 'py-briefcase',
+                'name': 'Briefcase',
+                'subtech': 'BeeWare Python paketleyici',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: briefcase',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'briefcase'],
+                },
+                'check_cmd': ('briefcase',),
+                'required': False,
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
+            },
+            {
+                'id': 'py-pyside6',
+                'name': 'PySide6',
+                'subtech': 'Qt 6 masaüstü GUI çatısı',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: PySide6',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'PySide6'],
+                },
                 'check_cmd': (),
                 'required': False,
-                'note': 'Proje requirements.txt dosyasından venv içine kurulur.',
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
+            },
+            {
+                'id': 'py-pyqt6',
+                'name': 'PyQt6',
+                'subtech': 'Qt 6 masaüstü GUI çatısı',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: PyQt6',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'PyQt6'],
+                },
+                'check_cmd': (),
+                'required': False,
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
+            },
+            {
+                'id': 'py-customtkinter',
+                'name': 'CustomTkinter',
+                'subtech': 'Modern Tkinter GUI çatısı',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: customtkinter',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'customtkinter'],
+                },
+                'check_cmd': (),
+                'required': False,
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
+            },
+            {
+                'id': 'py-flet',
+                'name': 'Flet',
+                'subtech': 'Python + Flutter tabanlı GUI',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: flet',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'flet'],
+                },
+                'check_cmd': ('flet',),
+                'required': False,
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
+            },
+            {
+                'id': 'py-kivy',
+                'name': 'Kivy',
+                'subtech': 'Çok platformlu Python GUI',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: kivy',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'kivy'],
+                },
+                'check_cmd': (),
+                'required': False,
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
+            },
+            {
+                'id': 'py-wxpython',
+                'name': 'wxPython',
+                'subtech': 'Yerel görünümlü Python GUI',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: wxPython',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'wxPython'],
+                },
+                'check_cmd': (),
+                'required': False,
+                'note': 'Python kurulu olduktan sonra pip ile kurulur.',
             },
         ],
     },
     {
         'id': 'javascript',
         'name': 'JavaScript / TypeScript / Electron',
-        'description': 'Electron, Electron Builder/Forge, Next.js, React, Vue, Angular, Svelte, Vite, Webpack, tarayıcı eklentileri.',
+        'description': 'Node.js, pnpm, Yarn, Bun, TypeScript, Vite, Electron, Electron Builder/Forge.',
         'items': [
             {
                 'id': 'js-node',
@@ -202,13 +345,49 @@ TECHNOLOGY_FAMILIES: list[dict] = [
                 'note': 'bun.lock kullanan projeler için isteğe bağlı.',
             },
             {
-                'id': 'js-subtech-electron',
-                'name': 'Electron / Builder / Forge / React / Vue / Angular / Svelte / Next.js',
-                'subtech': 'JS/TS alt çatıları (npm/pnpm)',
+                'id': 'js-typescript',
+                'name': 'TypeScript (global CLI)',
+                'subtech': 'tsc · tip denetimi',
                 'winget_id': None,
-                'check_cmd': (),
+                'install_spec': {
+                    'manager': 'npm.cmd',
+                    'label': 'npm -g: typescript',
+                    'requires_cmd': 'npm',
+                    'argv': ['npm.cmd', 'install', '-g', 'typescript'],
+                },
+                'check_cmd': ('tsc',),
                 'required': False,
-                'note': 'Proje package.json üzerinden npm/pnpm/yarn/bun ile kurulur.',
+                'note': 'Node.js sonrası global tsc aracı olarak kurulur.',
+            },
+            {
+                'id': 'js-electron-builder',
+                'name': 'Electron Builder (global CLI)',
+                'subtech': 'Electron Windows paketleme',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'npm.cmd',
+                    'label': 'npm -g: electron-builder',
+                    'requires_cmd': 'npm',
+                    'argv': ['npm.cmd', 'install', '-g', 'electron-builder'],
+                },
+                'check_cmd': ('electron-builder',),
+                'required': False,
+                'note': 'Node.js sonrası global CLI olarak kurulur.',
+            },
+            {
+                'id': 'js-electron-forge',
+                'name': 'Electron Forge CLI (global)',
+                'subtech': 'Electron Forge paketleme',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'npm.cmd',
+                    'label': 'npm -g: @electron-forge/cli',
+                    'requires_cmd': 'npm',
+                    'argv': ['npm.cmd', 'install', '-g', '@electron-forge/cli'],
+                },
+                'check_cmd': ('electron-forge',),
+                'required': False,
+                'note': 'Node.js sonrası global CLI olarak kurulur.',
             },
         ],
     },
@@ -236,13 +415,19 @@ TECHNOLOGY_FAMILIES: list[dict] = [
                 'note': 'net9.0 hedefleyen projeler için isteğe bağlı.',
             },
             {
-                'id': 'dotnet-subtech-workloads',
-                'name': 'MAUI / WinUI / Windows App SDK / Blazor',
-                'subtech': '.NET iş yükleri ve şablonlar',
+                'id': 'dotnet-maui',
+                'name': '.NET MAUI İş Yükü',
+                'subtech': 'MAUI çapraz platform masaüstü/mobil',
                 'winget_id': None,
+                'install_spec': {
+                    'manager': 'dotnet',
+                    'label': 'dotnet workload: maui',
+                    'requires_cmd': 'dotnet',
+                    'argv': ['dotnet', 'workload', 'install', 'maui'],
+                },
                 'check_cmd': (),
                 'required': False,
-                'note': 'İhtiyaç halinde `dotnet workload install` ile eklenir.',
+                'note': '.NET SDK kurulduktan sonra iş yükü olarak eklenir.',
             },
         ],
     },
@@ -270,13 +455,49 @@ TECHNOLOGY_FAMILIES: list[dict] = [
                 'note': 'Tauri uygulamalarının Windows çalışma zamanı gereksinimi.',
             },
             {
-                'id': 'rust-subtech-crates',
-                'name': 'Tauri CLI / Trunk / Maturin / NAPI-RS',
-                'subtech': 'Rust özel hedefleri (cargo / pip / npm)',
+                'id': 'rust-tauri-cli',
+                'name': 'Tauri CLI',
+                'subtech': 'Tauri 2 masaüstü paketleme',
                 'winget_id': None,
-                'check_cmd': ('trunk', 'maturin'),
+                'install_spec': {
+                    'manager': 'cargo',
+                    'label': 'cargo: tauri-cli',
+                    'requires_cmd': 'cargo',
+                    'argv': ['cargo', 'install', 'tauri-cli', '--locked'],
+                },
+                'check_cmd': ('cargo-tauri',),
                 'required': False,
-                'note': 'Rustup sonrası cargo/pip/npm ile proje ihtiyacına göre kurulur.',
+                'note': 'Rustup kurulu olduktan sonra cargo ile derlenerek kurulur.',
+            },
+            {
+                'id': 'rust-trunk',
+                'name': 'Trunk (WASM)',
+                'subtech': 'Yew / Dioxus / WASM web derleme',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'cargo',
+                    'label': 'cargo: trunk',
+                    'requires_cmd': 'cargo',
+                    'argv': ['cargo', 'install', 'trunk', '--locked'],
+                },
+                'check_cmd': ('trunk',),
+                'required': False,
+                'note': 'Rust WASM web projeleri için cargo ile kurulur.',
+            },
+            {
+                'id': 'rust-maturin',
+                'name': 'Maturin (PyO3)',
+                'subtech': 'Rust → Python wheel derleyici',
+                'winget_id': None,
+                'install_spec': {
+                    'manager': 'python',
+                    'label': 'pip: maturin',
+                    'requires_cmd': 'python',
+                    'argv': ['python', '-m', 'pip', 'install', '--upgrade', 'maturin'],
+                },
+                'check_cmd': ('maturin',),
+                'required': False,
+                'note': 'PyO3 / Python eklenti projeleri için pip ile kurulur.',
             },
         ],
     },
@@ -323,12 +544,13 @@ TECHNOLOGY_FAMILIES: list[dict] = [
             },
             {
                 'id': 'cpp-vsbuildtools',
-                'name': 'Visual Studio Build Tools 2022',
+                'name': 'Visual Studio Build Tools 2022 (C++ iş yükü)',
                 'subtech': 'MSVC · MSBuild · Win32 · Windows SDK',
                 'winget_id': 'Microsoft.VisualStudio.2022.BuildTools',
+                'winget_override': VS_CPP_WORKLOAD_OVERRIDE,
                 'check_cmd': ('cl', 'msbuild'),
                 'required': True,
-                'note': 'MSVC/MSBuild derlemeleri için C++ iş yükü gerekir.',
+                'note': 'MSVC/MSBuild derlemeleri için C++ iş yüküyle kurulur.',
             },
         ],
     },
@@ -408,13 +630,19 @@ TECHNOLOGY_FAMILIES: list[dict] = [
                 'note': 'Wails uygulamalarının Windows çalışma zamanı bağımlılığı.',
             },
             {
-                'id': 'go-subtech-wails',
+                'id': 'go-wails-cli',
                 'name': 'Wails CLI',
-                'subtech': 'Wails proje derleme aracı (go install)',
+                'subtech': 'Wails masaüstü proje derleme aracı',
                 'winget_id': None,
+                'install_spec': {
+                    'manager': 'go',
+                    'label': 'go install: wails',
+                    'requires_cmd': 'go',
+                    'argv': ['go', 'install', 'github.com/wailsapp/wails/v2/cmd/wails@latest'],
+                },
                 'check_cmd': ('wails',),
                 'required': False,
-                'note': 'Go kurulduktan sonra `go install github.com/wailsapp/wails/v2/cmd/wails@latest`.',
+                'note': 'Go kurulduktan sonra go install ile kurulur.',
             },
         ],
     },
@@ -434,12 +662,13 @@ TECHNOLOGY_FAMILIES: list[dict] = [
             },
             {
                 'id': 'flutter-vsbuildtools',
-                'name': 'Visual Studio Build Tools 2022',
+                'name': 'Visual Studio Build Tools 2022 (C++ iş yükü)',
                 'subtech': 'Flutter Windows C++ masaüstü derlemesi',
                 'winget_id': 'Microsoft.VisualStudio.2022.BuildTools',
+                'winget_override': VS_CPP_WORKLOAD_OVERRIDE,
                 'check_cmd': ('cl',),
                 'required': True,
-                'note': 'Flutter Windows Release çıktısı için zorunludur.',
+                'note': 'Flutter Windows Release çıktısı için C++ iş yükü zorunludur.',
             },
             {
                 'id': 'flutter-cmake',
@@ -557,6 +786,14 @@ def iter_items(family_id: str | None = None) -> list[dict]:
     return result
 
 
+def is_installable(item: dict) -> bool:
+    """Return True if the item can be installed via Winget or an allowlisted SDK manager."""
+    if item.get('winget_id'):
+        return True
+    spec = item.get('install_spec')
+    return isinstance(spec, dict) and spec.get('manager') in ALLOWED_MANAGERS and bool(spec.get('argv'))
+
+
 def filter_families(query: str = '', family_id: str = 'all') -> list[dict]:
     """Filter technology families and sub-technology items by query and family ID."""
     term = str(query or '').strip().casefold()
@@ -571,7 +808,13 @@ def filter_families(query: str = '', family_id: str = 'all') -> list[dict]:
         items = [
             dict(item) for item in family['items']
             if family_match or term in ' '.join(
-                str(item.get(key) or '') for key in ('name', 'subtech', 'winget_id', 'note')
+                str(x or '') for x in (
+                    item.get('name'),
+                    item.get('subtech'),
+                    item.get('winget_id'),
+                    (item.get('install_spec') or {}).get('label'),
+                    item.get('note'),
+                )
             ).casefold()
         ]
         if items:
@@ -585,12 +828,11 @@ def detect_item_status(item: dict, which: Callable[[str], str | None] = shutil.w
     Returns one of: 'installed', 'missing', 'unknown', 'manual'.
     """
     commands = item.get('check_cmd') or ()
-    winget_id = item.get('winget_id')
     if not commands:
-        return 'manual' if not winget_id else 'unknown'
+        return 'unknown' if is_installable(item) else 'manual'
     if any(which(cmd) for cmd in commands):
         return 'installed'
-    return 'missing' if winget_id else 'manual'
+    return 'missing' if is_installable(item) else 'manual'
 
 
 def detect_all_statuses(which: Callable[[str], str | None] = shutil.which) -> dict[str, str]:
@@ -611,13 +853,59 @@ def selected_winget_ids(item_ids: set[str] | list[str]) -> list[str]:
     return sorted(ids)
 
 
+def build_toolchain_install_plan(item_ids: set[str] | list[str]) -> dict:
+    """Build an ordered, validated install plan: Winget SDKs first, sub-tech CLIs second."""
+    wanted = set(item_ids)
+    winget_ids: list[str] = []
+    seen_winget: set[str] = set()
+    winget_overrides: dict[str, str] = {}
+    commands: list[dict] = []
+    seen_cmds: set[tuple[str, ...]] = set()
+
+    for item in iter_items():
+        if item['id'] not in wanted:
+            continue
+        wid = item.get('winget_id')
+        if isinstance(wid, str) and PKG.fullmatch(wid):
+            if wid not in seen_winget:
+                seen_winget.add(wid)
+                winget_ids.append(wid)
+            override = item.get('winget_override')
+            if isinstance(override, str) and override.strip():
+                winget_overrides[wid] = override.strip()
+            continue
+        spec = item.get('install_spec')
+        if isinstance(spec, dict) and spec.get('manager') in ALLOWED_MANAGERS:
+            argv = tuple(str(arg) for arg in spec.get('argv', ()))
+            if not argv or argv[0] != spec['manager'] or argv in seen_cmds:
+                continue
+            if any(any(ch in arg for ch in '\r\n\x00') for arg in argv):
+                continue
+            seen_cmds.add(argv)
+            commands.append({
+                'id': item['id'],
+                'name': item['name'],
+                'manager': spec['manager'],
+                'label': spec.get('label', ' '.join(argv)),
+                'requires_cmd': spec.get('requires_cmd', spec['manager']),
+                'argv': list(argv),
+            })
+
+    return {
+        'winget_ids': sorted(winget_ids),
+        'winget_overrides': winget_overrides,
+        'commands': commands,
+    }
+
+
 def subtech_coverage_summary() -> dict[str, int]:
-    """Return counts of families, total items, installable Winget items, and manual notes."""
+    """Return counts of families, total items, Winget packages, and SDK-manager items."""
     items = iter_items()
     unique_winget = {item['winget_id'] for item in items if item.get('winget_id')}
+    sdk_managed = sum(1 for item in items if not item.get('winget_id') and is_installable(item))
     return {
         'families': len(TECHNOLOGY_FAMILIES),
         'items': len(items),
         'winget_packages': len(unique_winget),
-        'manual_notes': sum(1 for item in items if not item.get('winget_id')),
+        'sdk_managed': sdk_managed,
     }
