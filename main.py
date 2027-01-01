@@ -1272,7 +1272,7 @@ class Main(QMainWindow):
         bar=hbox();self.search=QLineEdit();self.search.setPlaceholderText('Program ara...');self.search.textChanged.connect(self.refresh_catalog);self.search.returnPressed.connect(lambda: self.search_winget() if self.installer_mode=='Arama Sonuçları' else self.refresh_catalog());bar.addWidget(self.search,1)
         self.cat=QComboBox();self.cat.addItems(['Tüm kategoriler','İnternet','Medya','Araçlar','Geliştirme','Verimlilik','Ofis','Güvenlik','İletişim']);self.cat.currentIndexChanged.connect(self.refresh_catalog);bar.addWidget(self.cat);l.addLayout(bar)
         self.install_help=label('Gerçek kurulum yalnızca Windows üzerinde winget hazırsa ve açık onay verirsen başlar. GitHub ve diğer kaynak sonuçları otomatik kurulmaz.',10,muted=True);l.addWidget(self.install_help)
-        self.install_actions=QWidget();icons=hbox();icons.addWidget(button('Tüm kaynaklarda ara',self.search_winget,True));icons.addWidget(button('Winget durumunu denetle',self.check_winget));icons.addWidget(button('Bilgisayarımdaki programları listele',self.open_installed_inventory));icons.addStretch();self.install_actions.setLayout(icons);l.addWidget(self.install_actions)
+        self.install_actions=QWidget();icons=hbox();icons.addWidget(button('Tüm kaynaklarda ara',self.search_winget,True));icons.addWidget(button('Winget durumunu denetle',self.check_winget));icons.addWidget(button('Bilgisayarımdaki programları listele',self.open_installed_inventory));icons.addWidget(button('PackPilot Araçları',self.open_packpilot_tools));icons.addStretch();self.install_actions.setLayout(icons);l.addWidget(self.install_actions)
         self.discovery_panel=QWidget();sources=hbox()
         sources.addWidget(label('Kaynak grubu:',10,True))
         self.discovery_group=QComboBox()
@@ -1487,6 +1487,20 @@ class Main(QMainWindow):
         if mode=='Bilgisayarımda Yüklü Programlar' and not self.installed_inventory and not self.catalog_scan_busy:
             self.scan_catalog_installed()
         else:self.refresh_catalog()
+
+    def open_packpilot_tools(self):
+        from rundows.ui.dialogs import PackPilotDialog
+        def add_packages(ids, start_now=False):
+            known={row[2] for row in CATALOG}
+            for pid in ids:
+                if pid in known:
+                    self.selected.add(pid)
+                else:
+                    self.extra_packages.add(pid)
+            self.refresh_catalog()
+            if start_now:
+                self.preview_install()
+        PackPilotDialog(self, on_add_packages=add_packages).exec()
 
     def open_installed_inventory(self):
         self.installer_view.setCurrentText('Bilgisayarımda Yüklü Programlar')
