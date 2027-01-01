@@ -54,6 +54,8 @@ Komut `dist/` içinde uygulamayı ve `windows-build.json` dosyasını oluşturur
 py -m pytest -q tests
 ```
 
+Detaylı modül yapısı ve güvenlik ilkeleri için [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) dosyasına bakabilirsiniz.
+
 ---
 
 ## Proje Yapısı

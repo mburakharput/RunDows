@@ -13,7 +13,8 @@ def list_installed_packages():
         raise OSError('Winget yalnızca Windows üzerinde kullanılabilir')
     USER_DIR.mkdir(parents=True, exist_ok=True)
     p = subprocess.run(['winget', 'export', '--output', str(USER_DIR / 'temp-export.json'), '--accept-source-agreements'],
-                       capture_output=True, text=True, timeout=90, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                       capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90,
+                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     temp = USER_DIR / 'temp-export.json'
     try:
         if p.returncode or not temp.exists():

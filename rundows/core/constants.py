@@ -29,6 +29,7 @@ WINGET_FALLBACK_PAGES = {
     'Notepad++.Notepad++': 'https://notepad-plus-plus.org/downloads/',
     'GIMP.GIMP': 'https://www.gimp.org/downloads/',
     'OBSProject.OBSStudio': 'https://obsproject.com/download',
+    'Microsoft.PowerToys': 'https://learn.microsoft.com/windows/powertoys/install',
     'voidtools.Everything': 'https://www.voidtools.com/downloads/',
     'ShareX.ShareX': 'https://getsharex.com/',
     'SumatraPDF.SumatraPDF': 'https://www.sumatrapdfreader.org/download-free-pdf-viewer',

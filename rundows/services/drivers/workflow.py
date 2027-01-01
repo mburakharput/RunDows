@@ -71,6 +71,8 @@ def inspect_candidate(inf, device, signature_checker=None):
         text = raw.decode("utf-16", errors="replace")
     else:
         text = raw.decode("utf-8-sig", errors="replace")
+        if text.count("\ufffd") > 15:
+            text = raw.decode("cp1252", errors="replace")
     catalog_names = parse_inf_catalog_names(text)
     allowed_names = {name.strip().strip('"').casefold() for name in catalog_names
                      if name.strip().strip('"').casefold().endswith(".cat")

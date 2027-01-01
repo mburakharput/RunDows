@@ -5,9 +5,8 @@ import os
 import re
 from pathlib import Path
 
+from rundows.core.constants import PKG
 from rundows.core.paths import USER_DIR
-
-PKG = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._+\-]{1,180}$')
 
 
 def validate_profile_folders(folders):

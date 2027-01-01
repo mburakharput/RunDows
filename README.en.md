@@ -54,6 +54,8 @@ The script creates the application in `dist/` and writes `windows-build.json`. S
 py -m pytest -q tests
 ```
 
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module overview and safety invariants.
+
 ---
 
 ## Project Structure

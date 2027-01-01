@@ -1,1 +1,5 @@
-"""Qt worker threads that keep blocking work off the GUI thread."""
+"""Background QThread worker classes for RunDows."""
+
+from rundows.workers.tasks import DriverBulkInstallWorker, InventoryWorker, TaskWorker
+
+__all__ = ['DriverBulkInstallWorker', 'InventoryWorker', 'TaskWorker']

@@ -7,9 +7,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import time
 import urllib.request
 from pathlib import Path
+
+from rundows import APP_VERSION
 
 INDEX_URL = "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/data/simple-icons.json"
 SVG_BASE = "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/"
@@ -56,7 +57,7 @@ def read_index(cache_dir: Path, opener=None) -> list:
             if isinstance(data, list): return data
         except (OSError, ValueError): pass
     opener = opener or urllib.request.urlopen
-    request = urllib.request.Request(INDEX_URL, headers={"User-Agent": "RunDows/0.9.25"})
+    request = urllib.request.Request(INDEX_URL, headers={"User-Agent": f"RunDows/{APP_VERSION}"})
     with opener(request, timeout=12) as response: raw = response.read(MAX_INDEX + 1)
     if len(raw) > MAX_INDEX: raise ValueError("Logo index exceeds size limit")
     data = json.loads(raw.decode("utf-8"))
@@ -73,11 +74,14 @@ def fetch_icon(cache_dir: Path, slug: str, color: str, opener=None) -> Path:
     dest = cache_dir / (slug + ".svg")
     if dest.exists() and dest.stat().st_size > 40: return dest
     opener = opener or urllib.request.urlopen
-    request = urllib.request.Request(SVG_BASE + slug + ".svg", headers={"User-Agent": "RunDows/0.9.25"})
+    request = urllib.request.Request(SVG_BASE + slug + ".svg", headers={"User-Agent": f"RunDows/{APP_VERSION}"})
     with opener(request, timeout=8) as response: raw = response.read(MAX_SVG + 1)
     if len(raw) > MAX_SVG: raise ValueError("SVG exceeds size limit")
     svg = raw.decode("utf-8").strip()
-    if not svg.startswith("<svg") or "</svg>" not in svg or "<script" in svg.lower() or "<!entity" in svg.lower():
+    lowered = svg.lower()
+    if (not svg.startswith("<svg") or "</svg>" not in lowered
+            or "<script" in lowered or "<!entity" in lowered
+            or "<foreignobject" in lowered or re.search(r"\bon[a-z]+\s*=", lowered)):
         raise ValueError("Invalid SVG")
     # Static official community SVG, with bounded color substitution.
     if re.fullmatch(r"#[0-9a-fA-F]{6}", color):

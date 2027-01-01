@@ -43,6 +43,7 @@ def windows_update_driver_candidates(device, timeout=100):
         raise OSError("Windows Update yalnızca Windows üzerinde kullanılabilir.")
     script = (
         "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';"
+        "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);"
         "$session=New-Object -ComObject Microsoft.Update.Session;"
         "$searcher=$session.CreateUpdateSearcher();"
         "$results=$searcher.Search(\"IsInstalled=0 and IsHidden=0 and Type='Driver'\");"
@@ -58,14 +59,14 @@ def windows_update_driver_candidates(device, timeout=100):
     )
     p = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-        capture_output=True, text=True, timeout=timeout,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     if p.returncode:
         raise OSError("Windows Update sürücü sorgusu başarısız: " +
                       (p.stderr or p.stdout or "Bilinmeyen hata").strip()[-350:])
     try:
-        raw = json.loads(p.stdout)
+        raw = json.loads(p.stdout.lstrip("\ufeff"))
     except (ValueError, TypeError) as exc:
         raise OSError("Windows Update sonuçları okunamadı.") from exc
     if isinstance(raw, dict):
