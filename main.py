@@ -332,7 +332,7 @@ def search_github_repositories(term, timeout=12, opener=None):
     })
     req = urllib.request.Request(url, headers={
         'Accept': 'application/vnd.github+json',
-        'User-Agent': f'RunDows/{APP_VERSION} (public software discovery)',
+        'User-Agent': 'RunDows/' + str(globals().get('APP_VERSION', '0.9.31')) + ' (public software discovery)',
     })
     opener = opener or urllib.request.urlopen
     with opener(req, timeout=timeout) as response:

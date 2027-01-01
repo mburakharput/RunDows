@@ -226,7 +226,7 @@ def official_coverage_status():
     """Coverage matrix for sources not exposing trustworthy public discovery."""
     return {
         "Windows Update": "otomatik sorgulama",
-        "Microsoft Update Catalog": "donanım kimliğine göre WHQL salt okunur katalog taraması",
+        "Microsoft Update Catalog": "salt okunur WHQL HTML taraması; doğrulanmış resmî katalog API'si yok",
         "Intel": "resmî Intel DSA tespiti / destek sayfası",
         "AMD": "resmî AMD Software tespiti / destek sayfası",
         "NVIDIA": "resmî NVIDIA yazılım tespiti / destek sayfası",
